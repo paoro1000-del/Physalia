@@ -245,7 +245,7 @@ def resolve_plain_directory(path, label):
 
 
 def directory_tree_entry_names(base):
-    """List basenames and links without following them, bounded across the tree."""
+    """List relative entry and link paths without following links."""
     names = []
     links = []
     pending = [base]
@@ -254,23 +254,23 @@ def directory_tree_entry_names(base):
         current = pending.pop()
         with os.scandir(current) as entries:
             for entry in entries:
-                names.append(entry.name)
+                names.append(str(Path(entry.path).relative_to(base)))
                 if len(names) > MAX_DIRECTORY_ENTRIES:
                     raise ValueError("Deployment tree has too many entries; narrow the directory")
                 if entry.is_symlink():
                     links.append(str(Path(entry.path).relative_to(base)))
                     continue
-                is_junction = getattr(entry, "is_junction", None)
-                if is_junction and is_junction():
+                # DirEntry.is_junction is unavailable on Python 3.11.
+                if (os.name == "nt" and entry.stat(follow_symlinks=False).st_file_attributes
+                        & stat.FILE_ATTRIBUTE_REPARSE_POINT):
                     links.append(str(Path(entry.path).relative_to(base)))
                     continue
                 if entry.is_dir(follow_symlinks=False):
-                    try:
-                        resolved = Path(entry.path).resolve(strict=True)
-                    except (OSError, RuntimeError):
-                        continue
+                    resolved = Path(entry.path).resolve(strict=True)
                     resolved_key = os.path.normcase(str(resolved))
-                    if resolved.is_relative_to(base) and resolved_key not in visited:
+                    if not resolved.is_relative_to(base):
+                        raise ValueError("Deployment directory resolved outside the deployment tree")
+                    if resolved_key not in visited:
                         visited.add(resolved_key)
                         pending.append(Path(entry.path))
     return names, links
@@ -292,7 +292,8 @@ def browser_renamed_candidates(base, names, entry_names):
     return {name: [path for _, path in sorted(matches)] for name, matches in candidates.items()}
 
 
-def verify(inventory_path, directory=None, operator_directory=None, package_directory=None):
+def verify(inventory_path, directory=None, operator_directory=None, package_directory=None,
+           *, strict_deployment=False):
     inventory_path = Path(inventory_path)
     if inventory_path.is_symlink():
         raise ValueError("Do not use a symbolic link as the inventory file")
@@ -305,6 +306,7 @@ def verify(inventory_path, directory=None, operator_directory=None, package_dire
     package_base = (resolve_plain_directory(Path(package_directory), "Package directory")
                     if package_directory else None)
     results = []
+    verified_deployment_names = set()
     if deployment_base == operator_base:
         results.append((False, "directory separation", str(operator_base),
                         "deployment and operator directories are identical; separation cannot be verified"))
@@ -322,6 +324,8 @@ def verify(inventory_path, directory=None, operator_directory=None, package_dire
         # directory. This also rejects directory junctions/reparse points that
         # escape a base directory without making the final component a symlink.
         passed, detail = inspect_artifact(path, base, record)
+        if passed and category == "deployment":
+            verified_deployment_names.add(name)
         if passed is None:
             missing_by_directory.setdefault(base, []).append((len(results), name, record))
         results.append((passed, category, name, detail))
@@ -335,6 +339,8 @@ def verify(inventory_path, directory=None, operator_directory=None, package_dire
                 if candidate_passed:
                     renamed.append(candidate.name)
             if renamed:
+                if results[result_index][1] == "deployment":
+                    verified_deployment_names.update(renamed)
                 detail = f"verified after browser rename: {', '.join(renamed)}"
                 passed = True
             else:
@@ -345,9 +351,15 @@ def verify(inventory_path, directory=None, operator_directory=None, package_dire
 
     # Do not allow the deployment tree to expose content through links.
     tree_names, deployment_links = directory_tree_entry_names(deployment_base)
+    if strict_deployment:
+        allowed = {os.path.normcase(name) for name in verified_deployment_names}
+        for entry in sorted(tree_names):
+            if os.path.normcase(entry) not in allowed:
+                results.append((False, "unexpected deployment entry", entry,
+                                "outside the verified primary artifact set"))
     for link_name in deployment_links:
         results.append((False, "deployment link", link_name,
-                        "symbolic links and directory junctions are not allowed in the deployment tree"))
+                        "symbolic links and Windows reparse points are not allowed in the deployment tree"))
 
     # A valid private copy does not prove the operator companions were kept out
     # of the public deployment root. Check the public root for the exact names
@@ -365,26 +377,21 @@ def verify(inventory_path, directory=None, operator_directory=None, package_dire
         if inventory_inside_deployment:
             results.append((False, "operator-only artifact", inventory_resolved.name,
                             "inventory file is inside the deployment directory tree"))
-        deployed_names = {name.casefold() for name in tree_names}
         private_names = list(inventory.get("operator_files", []))
+        private_names.append(inventory_path.name)
         inventory_name = inventory.get("inventory_file")
         if inventory_name:
             private_names.append(inventory_name)
         private_name_keys = {name.casefold() for name in private_names}
-        renamed_private_names = set()
         renamed_pattern = re.compile(r"(.+) \(([1-9][0-9]*)\)(\.[^.]+)?\Z", re.IGNORECASE)
-        for deployed_name in deployed_names:
+        for entry in sorted(tree_names):
+            deployed_name = Path(entry).name.casefold()
             match = renamed_pattern.fullmatch(deployed_name)
-            if match:
-                original_name = (match.group(1) + (match.group(3) or "")).casefold()
-                if original_name in private_name_keys:
-                    renamed_private_names.add(original_name)
-        for name in private_names:
-            name_key = name.casefold()
-            if ((name_key in deployed_names or name_key in renamed_private_names)
-                    and not (inventory_inside_deployment and isinstance(inventory_name, str)
-                             and name_key == inventory_name.casefold())):
-                results.append((False, "operator-only artifact", name,
+            original_name = match.group(1) + (match.group(3) or "") if match else deployed_name
+            if deployed_name in private_name_keys or original_name in private_name_keys:
+                if inventory_inside_deployment and deployment_base / entry == inventory_resolved:
+                    continue
+                results.append((False, "operator-only artifact", entry,
                                 "also present (possibly browser-renamed) in the deployment directory tree"))
     return results
 
@@ -399,6 +406,8 @@ def main():
                         help="Operator-only file directory (defaults to the inventory directory; must differ from --directory)")
     parser.add_argument("--package-directory", type=Path,
                         help="Optional directory containing original deployment ZIP packages to verify")
+    parser.add_argument("--strict-deployment", action="store_true",
+                        help="Require a dedicated directory containing only verified primary artifact downloads")
     args = parser.parse_args()
     try:
         inventory_parent = args.inventory.resolve(strict=False).parent
@@ -409,7 +418,8 @@ def main():
         if deployment_directory == operator_directory:
             print("WARNING: Deployment and operator directories are the same; verification will fail because separation cannot be confirmed.",
                   file=sys.stderr)
-        results = verify(args.inventory, args.directory, args.operator_directory, args.package_directory)
+        results = verify(args.inventory, args.directory, args.operator_directory, args.package_directory,
+                         strict_deployment=args.strict_deployment)
     except (OSError, UnicodeError, json.JSONDecodeError, ValueError, RecursionError, RuntimeError) as exc:
         print(f"Cannot verify inventory: {safe_display(exc)}", file=sys.stderr)
         return 2

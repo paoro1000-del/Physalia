@@ -78,6 +78,8 @@ Do not upload generated decoy files or settings to a public Git repository. If g
 - [Evaluation](docs/deception_evaluation.md)
 - [Security policy](SECURITY.md)
 
+For a dedicated directory holding one generated artifact, add `--strict-deployment` to flag every entry except verified primary artifact downloads, including subdirectories. Use the default check for shared directories or extracted ZIP contents. Both modes check the supplied inventory filename as well as its recorded name and report each matching private copy by relative path.
+
 License: [Apache License 2.0](LICENSE)
 
 The version number is maintained in [VERSION](VERSION). Restart the app after changing it to update the display.

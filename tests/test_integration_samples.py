@@ -1,12 +1,63 @@
 """Isolation and integration sample behavior."""
+import hashlib
 import json
+import os
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 from examples.decoy_state import DecoyState
+from examples.verify_inventory import directory_tree_entry_names, verify
 
 
 class IntegrationSampleTests(unittest.TestCase):
+    def test_inventory_checks_dedicated_directory_and_locates_private_copies(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            private = Path(temporary)
+            public = private / "public"
+            public.mkdir()
+            inventory = private / "reference.json"
+            payload = b"synthetic"
+            inventory.write_text(json.dumps({
+                "schema": "adg-deployment-v1", "inventory_file": "report.txt.inventory.json",
+                "artifact": {"name": "report.txt", "bytes": len(payload),
+                             "sha256": hashlib.sha256(payload).hexdigest()},
+                "deployment_packages": [], "operator_files": [], "operator_artifacts": [],
+            }), encoding="utf-8")
+            (public / "report (1).txt").write_bytes(payload)
+            self.assertTrue(all(row[0] for row in verify(inventory, public, strict_deployment=True)))
+            (public / "notes.txt").touch()
+            self.assertTrue(all(row[0] for row in verify(inventory, public)))
+            failures = [row[2] for row in verify(inventory, public, strict_deployment=True) if not row[0]]
+            self.assertEqual(failures, ["notes.txt"])
+            for folder in ("a", "b"):
+                (public / folder).mkdir()
+                (public / folder / "reference (1).json").write_bytes(inventory.read_bytes())
+            failures = [row[2] for row in verify(inventory, public) if not row[0]]
+            self.assertEqual(failures, [str(Path(folder) / "reference (1).json") for folder in ("a", "b")])
+
+    @unittest.skipUnless(os.name == "nt", "Windows directory junction")
+    def test_deployment_scan_reports_junction_without_traversing_it(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            public = base / "public"
+            private = base / "private"
+            public.mkdir()
+            private.mkdir()
+            (private / "operator.json").touch()
+            subprocess.run(["cmd", "/d", "/c", "mklink", "/J", "alias", r"..\private"],
+                           cwd=public, check=True, capture_output=True)
+            self.assertEqual(directory_tree_entry_names(public), (["alias"], ["alias"]))
+
+    def test_deployment_scan_propagates_unreadable_subdirectory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base = Path(temporary).resolve()
+            (base / "nested").mkdir()
+            with patch.object(Path, "resolve", side_effect=PermissionError):
+                with self.assertRaises(PermissionError):
+                    directory_tree_entry_names(base)
+
     def test_fake_state_isolated_bounded_and_expiring(self):
         with patch("examples.decoy_state.time.monotonic", return_value=100) as clock:
             store = DecoyState(capacity=2, ttl=10)
