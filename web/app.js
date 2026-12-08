@@ -893,6 +893,10 @@ translations.ja.quick_db_language_loading = "選択中の言語に合わせて�
 translations.en.quick_db_language_loading = "Loading database fields for the selected language. Create the database after loading finishes.";
 translations.ja.quick_guide_link = "はじめての作成・配置ガイド";
 translations.en.quick_guide_link = "Quick guide to creating and deploying samples";
+translations.ja.intro_start = "対策を選んで試す";
+translations.en.intro_start = "Choose a method to try";
+translations.ja.generated_next_steps = "保存したサンプルの内容を隔離環境で確認してください。パスワードや配置台帳などの運用者専用ファイルは、配置物とは別に保管します。";
+translations.en.generated_next_steps = "Review the saved sample in an isolated environment. Keep operator-only files, such as passwords and inventories, separate from deployed files.";
 translations.ja.scenario_schema_summary = "\u751f\u6210\u30c7\u30fc\u30bf: {name}\uff08{fields}{more}\uff09";
 translations.en.scenario_schema_summary = "Generated data: {name} ({fields}{more})";
 translations.ja.scenario_schema_more = "\u3001\u4ed6{count}\u9805\u76ee";
@@ -2573,6 +2577,17 @@ function renderDownloads(data) {
         : t("sparse_generated", {size: data.summary.size_gib, extension: data.summary.extension, filename: data.summary.filename});
     $("#downloads").append(note);
   }
+  const nextSteps = document.createElement("div");
+  nextSteps.className = "generated-next-steps";
+  const note = document.createElement("p");
+  note.textContent = t("generated_next_steps");
+  const guide = document.createElement("a");
+  guide.href = "/quickstart/" + language;
+  guide.target = "_blank";
+  guide.rel = "noopener";
+  guide.textContent = t("quick_guide_link");
+  nextSteps.append(note, guide);
+  $("#downloads").append(nextSteps);
   data.downloadName = automatic.download || data.name;
   return automatic;
 }

@@ -33,6 +33,10 @@
     <div class="content">
       <section id="page-intro" class="workspace-page intro-page" aria-labelledby="intro-page-title">
         <div class="intro intro-overview"><div><div class="eyebrow" data-i18n="intro_eyebrow">初めに</div><h1 id="intro-page-title" tabindex="-1" data-i18n="intro_title">Physaliaについて</h1><p data-i18n-emphasis="intro_lead">Physaliaは、<strong>攻撃者の侵入後に備える対策</strong>を紹介し、架空のファイルやサンプルを生成するローカルツールです。</p><p data-i18n="intro_purpose">予算や人手が限られる環境でも、対策の仕組みや注意点を学び、自分の環境に合う方法を探せます。一部の手法は説明のみを提供します。</p></div></div>
+        <div class="intro-actions">
+          <button type="button" class="intro-primary" data-page-target="generator" data-i18n="intro_start">対策を選んで試す</button>
+          <a href="/quickstart/ja" id="intro-quick-guide" target="_blank" rel="noopener" data-i18n="quick_guide_link">はじめての作成・配置ガイド</a>
+        </div>
         <img class="intro-hero-image" src="/images/00-0001_Main.jpg" alt="" width="2848" height="1504">
         <section class="panel intro-panel intro-concept" aria-labelledby="intro-concept-title">
           <h2 id="intro-concept-title" data-i18n="intro_concept_title">コンセプト（対策の考え方）</h2>
@@ -49,7 +53,6 @@
             <li data-i18n-emphasis="intro_step_2"><strong>対策の仕組みや注意点</strong>を読み、必要に応じてサンプルを生成します。</li>
             <li data-i18n-emphasis="intro_step_3">生成した内容を確認し、<strong>自分が管理する環境に手動で配置</strong>します。監視が必要な手法では、通知先などを別途用意します。</li>
           </ol>
-          <button type="button" class="intro-primary" data-page-target="generator" data-i18n="intro_start">対策を探す</button>
         </section>
         <section class="panel intro-panel" aria-labelledby="intro-limits-title">
           <h2 id="intro-limits-title" data-i18n="intro_limits_title">補足情報</h2>
@@ -58,7 +61,6 @@
             <li data-i18n-emphasis="intro_limit_canary">カナリアページURLは任意です。空欄なら実際の監視通知はありません。生成器はURLへ接続せず、<strong>ファイルを読むだけでも通常はHTTP通知されません。</strong></li>
             <li data-i18n-emphasis="intro_limit_effect"><strong>対策の効果は、配置先や攻撃者の行動によって変わります。</strong>自分の環境に合わせて、仕組みと注意点を確認してください。</li>
           </ul>
-          <p class="intro-help"><a href="/quickstart/ja" id="intro-quick-guide" target="_blank" rel="noopener" data-i18n="quick_guide_link">はじめての作成・配置ガイド</a></p>
         </section>
         <section class="panel intro-panel intro-physalia-note" aria-labelledby="intro-physalia-note-title">
           <h2 id="intro-physalia-note-title" data-i18n="intro_physalia_note_title">&#x4f59;&#x8ac7;&#xff1a;&#x5b9f;&#x5728;&#x3059;&#x308b;&#x50;&#x68;&#x79;&#x73;&#x61;&#x6c;&#x69;&#x61;&#xff08;&#x30ab;&#x30c4;&#x30aa;&#x30ce;&#x30a8;&#x30dc;&#x30b7;&#xff09;</h2>
