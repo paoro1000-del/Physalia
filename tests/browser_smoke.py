@@ -84,6 +84,31 @@ def main():
                     assert ("contact-marker\" src=" in trap_html) == bool(enabled and url)
                     if url:
                         assert (url in trap_html) == bool(enabled), trap_html
+                page.locator('input[name="kind"][value="database"]').check()
+                add = page.locator("#add-column")
+                schema = page.locator("#database-schema-details summary")
+                schema.click()
+                names = page.locator("#columns .column-name")
+                remove = page.locator("#columns .remove-column")
+                page.locator("#submit").click()
+                expect(page.locator("#downloads")).to_be_visible()
+                add.click()
+                expect(page.locator("#downloads")).to_be_hidden()
+                expect(names.last).to_be_focused()
+                add.click()
+                retained = names.last.input_value()
+                page.locator("#submit").click()
+                expect(page.locator("#downloads")).to_be_visible()
+                remove.nth(-2).click()
+                expect(page.locator("#downloads")).to_be_hidden()
+                expect(names.last).to_be_focused()
+                add.click()
+                assert names.last.input_value().lower() != retained.lower()
+                names.last.fill(retained.upper())
+                schema.click()
+                page.locator("#submit").click()
+                expect(names.last).to_be_focused()
+                expect(names.last).to_have_attribute("aria-invalid", "true")
                 assert not errors, errors
                 assert not external, external
                 print(
