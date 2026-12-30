@@ -339,6 +339,31 @@ def main():
                 assert status.value.ok
                 assert not requests[-1]["settings"]["include_portal"]
                 assert [item["role"] for item in status.value.json()["companions"]] == ["operator"]
+                page.locator('input[name="kind"][value="database"]').check()
+                add = page.locator("#add-column")
+                schema = page.locator("#database-schema-details summary")
+                schema.click()
+                names = page.locator("#columns .column-name")
+                remove = page.locator("#columns .remove-column")
+                page.locator("#submit").click()
+                expect(page.locator("#downloads")).to_be_visible()
+                add.click()
+                expect(page.locator("#downloads")).to_be_hidden()
+                expect(names.last).to_be_focused()
+                add.click()
+                retained = names.last.input_value()
+                page.locator("#submit").click()
+                expect(page.locator("#downloads")).to_be_visible()
+                remove.nth(-2).click()
+                expect(page.locator("#downloads")).to_be_hidden()
+                expect(names.last).to_be_focused()
+                add.click()
+                assert names.last.input_value().lower() != retained.lower()
+                names.last.fill(retained.upper())
+                schema.click()
+                page.locator("#submit").click()
+                expect(names.last).to_be_focused()
+                expect(names.last).to_have_attribute("aria-invalid", "true")
                 for kind in app.DEVELOPMENT_METHODS:
                     expect(page.locator(f'input[name="kind"][value="{kind}"]')).to_be_disabled()
                 server.preview_methods = True

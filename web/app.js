@@ -1600,8 +1600,15 @@ function showWorkspacePage(page, focus = true) {
   }
 }
 
-function addColumn(name = "field_" + (document.querySelectorAll(".column-row").length + 1), kind = "text") {
+function addColumn(name, kind = "text") {
   if (document.querySelectorAll(".column-row").length >= 30) { result.textContent = t("schema_limit"); return; }
+  if (name === undefined) {
+    const inputs = [...document.querySelectorAll("#columns .column-name")];
+    const used = new Set(inputs.map(input => input.value.trim().toLowerCase()));
+    let index = inputs.length + 1;
+    while (used.has("field_" + index)) index++;
+    name = "field_" + index;
+  }
   const fragment = $("#column-template").content.cloneNode(true), row = fragment.querySelector(".column-row");
   const nameInput = row.querySelector(".column-name");
   const sourceTemplate = databaseTemplates.find(item => item.id === $("#database-template").value);
@@ -1630,13 +1637,17 @@ function addColumn(name = "field_" + (document.querySelectorAll(".column-row").l
   });
   row.querySelector(".column-options").addEventListener("input", event => clearInvalid(event.currentTarget));
   row.querySelector(".remove-column").addEventListener("click", () => {
+    const neighbor = row.nextElementSibling || row.previousElementSibling;
     row.remove();
     markDatabaseCustom();
+    invalidateGenerated();
+    (neighbor?.querySelector(".column-name") || $("#add-column")).focus();
   });
   updateOptions();
   updateColumnFriendlyName(row);
   localize(row);
   $("#columns").append(fragment);
+  return nameInput;
 }
 function updateColumnFriendlyName(row) {
   const template = databaseTemplates.find(item => item.id === row.dataset.templateId);
@@ -1648,9 +1659,12 @@ function refreshColumnFriendlyNames() {
   document.querySelectorAll(".column-row").forEach(updateColumnFriendlyName);
 }
 $("#add-column").addEventListener("click", () => {
-  const previousCount = document.querySelectorAll(".column-row").length;
-  addColumn();
-  if (document.querySelectorAll(".column-row").length !== previousCount) markDatabaseCustom();
+  const input = addColumn();
+  if (!input) return;
+  markDatabaseCustom();
+  invalidateGenerated();
+  input.focus();
+  input.select();
 });
 for (const [name, kind] of [["id", "id"], ["name", "name"], ["email", "email"], ["phone", "phone"],
   ["birth_date", "date"], ["postal_code", "test_postal"], ["prefecture", "text"], ["city", "text"],
@@ -2936,7 +2950,9 @@ form.querySelectorAll('input[type="number"]').forEach(input => {
   });
 });
 function invalidateGeneratedOnEdit(event) {
-  if (!event.isTrusted) return;
+  if (event.isTrusted) invalidateGenerated();
+}
+function invalidateGenerated() {
   settingsRevision += 1;
   clearDownloads();
   result.textContent = generationInProgress ? t("generation_settings_changed") : "";
@@ -3043,6 +3059,8 @@ form.addEventListener("submit", async event => {
   } catch (error) {
     result.textContent = error.message;
     if (error.focusTarget) {
+      const details = error.focusTarget.closest("details");
+      if (details) details.open = true;
       markInvalid(error.focusTarget);
       error.focusTarget.focus();
     } else result.focus();
