@@ -170,6 +170,54 @@ class HttpTests(unittest.TestCase):
         self.assertEqual(status, 200)
         self.assertIn(b"example.invalid", base64.b64decode(json.loads(body)["content"]))
 
+    def test_interactive_preview_is_isolated_and_allowlisted(self):
+        conn = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=5)
+        try:
+            conn.request("GET", "/challenge-preview/en/cascade/2/0")
+            response = conn.getresponse()
+            policy = response.getheader("Content-Security-Policy")
+            self.assertEqual(response.status, 200)
+            self.assertIn("script-src 'sha256-", policy)
+            self.assertIn("sandbox allow-scripts", policy)
+            self.assertNotIn("allow-same-origin", policy)
+            self.assertIn("frame-ancestors 'none'", policy)
+            self.assertNotIn("img-src", policy)
+            page = response.read()
+            self.assertNotIn(app.SESSION_TOKEN.encode(), page)
+            self.assertNotIn(self.server.default_canary_token.encode(), page)
+            self.assertIn(b'data-rounds="0"', page)
+        finally:
+            conn.close()
+        for path in ("en/unknown/1/1", "en/../1/1", "ja/glyphs/4/1", "ja/signals/1/13",
+                     "en/human_check/1/1?url=token", "zh/cascade/1/1"):
+            with self.subTest(path=path):
+                self.assertEqual(self.request("GET", "/challenge-preview/" + path)[0], 404)
+
+    def test_preview_methods_require_server_opt_in(self):
+        status, page = self.request("GET", "/")
+        self.assertIn(b'name="adg-preview-methods" content="disabled"', page)
+        headers = {"Content-Type": "application/json", "Origin": "http://" + self.host,
+                   "X-ADG-Token": app.SESSION_TOKEN}
+        for kind in ("directory_maze", "encoding_maze", "stream", "ransomware_tripwire"):
+            with self.subTest(kind=kind):
+                payload = json.dumps({"kind": kind, "settings": {}, "preview_methods": True})
+                status, body = self.request("POST", "/api/generate", payload, headers)
+                self.assertEqual(status, 400)
+                self.assertNotIn("content", json.loads(body))
+                with patch.object(self.server, "preview_methods", True):
+                    status, body = self.request("POST", "/api/generate", payload, headers)
+                self.assertEqual(status, 200)
+                data = json.loads(body)
+                self.assertEqual(data["role"], "deployment")
+                self.assertEqual([c["role"] for c in data["companions"]], ["operator", "operator"])
+
+    def test_preview_switch_only_enables_the_current_server(self):
+        for options, expected in ((["--preview-methods"], True), ([], False)):
+            with patch.object(sys, "argv", ["app.py", *options]), patch.object(app, "configure_logging"), \
+                    patch.object(app, "LocalThreadingHTTPServer") as server:
+                app.main()
+                self.assertIs(server.return_value.preview_methods, expected)
+
     def test_page_uses_configured_version(self):
         with patch.object(app, "APP_VERSION", "2.1.0 <preview>"):
             status, body = self.request("GET", "/")

@@ -2,9 +2,17 @@
 
 English | [日本語](README.md)
 
-Physalia is a local toolkit for exploring defensive deception as a way to increase attacker effort and create opportunities for detection and response. It explains selected security measures and prepares synthetic samples for controlled evaluation; it does not deploy generated artifacts or integrate with production authentication or network monitoring services. Effects depend on the attacker and deployment and are not guaranteed. Directory Maze, Encoding Maze, Infinite Stream and Ransomware Decoy Flood are under development and unavailable for selection or generation in the initial release.
+Physalia is a local toolkit for exploring defensive deception as a way to increase attacker effort and create opportunities for detection and response. It explains selected security measures and prepares synthetic samples for controlled evaluation; it does not deploy generated artifacts or integrate with production authentication or network monitoring services. Effects depend on the attacker and deployment and are not guaranteed. Directory Maze, Encoding Maze, Infinite Stream and Ransomware Decoy Flood are available for isolated testing with an explicit startup option.
 
-## Setup and launch
+## Windows x64 download
+
+1. Select `Physalia-Windows-x64.zip` on the [Releases page](https://github.com/paoro1000-del/Physalia/releases). If it is unavailable, use the source instructions below.
+2. Right-click the ZIP, select **Extract All**, then double-click `Physalia.exe`. Keep the `_internal` folder beside it. No Git or Python installation is required.
+3. If the browser does not open, use the URL printed in the console. Press Ctrl+C in the console to stop the server. Closing the browser leaves the server running.
+
+Launch the same EXE or its shortcut next time. To update, stop the app and extract the new version into a separate folder. Settings persist in `%LOCALAPPDATA%\Physalia\app_config.json` (initial port 8765, log level INFO), with logs in the adjacent `logs` folder. Save generated files and operator records separately outside the app folder.
+
+## Setup and launch from source
 
 Install Python 3.11–3.14, then open a terminal and download the source:
 
@@ -47,7 +55,11 @@ Application logs are written daily to `logs/YYYYMMDD_app.log` under the project 
 
 The tool explains the purpose, workings, and considerations for each security measure and generates sample files and code. Use these materials to decide whether a measure is suitable for your organization's environment and operations.
 
-Methods under development cannot be selected or generated through the app or its local API. Existing artifacts and implementation guidance are separate from initial-release availability.
+[Fake Trap](docs/measures/fake-trap.md#english) offers eight status pages, three games, five simulated human checks including traffic lights with image replacement, two mixed modes, and four operational reviews. On a normal launch, choose **One game**, **Continuous human checks** or **Three-step recovery review**, then **Try without monitoring**. Three successful rounds reveal a fictional administrator record by default. Continuous mode offers more tasks until exit. No privileges are granted, and scripts can ignore the page or explore other paths in parallel. An optional ZIP links a fictional access request queue to the challenge. Monitoring defaults to off. Choose page load or, for interactive variants, the first attempt, first pass or completion.
+
+Choose **Administrative access handover** under [Static Decoy Portal](docs/measures/static-decoy-portal.md#english) to cross-reference fictional requests, approval history and roles. **Access register recovery** uses branching backup histories with grants and revocations to replay in order. **Administrative delegations** follows dated approvals to identify one of three possible groups. Clear the URL field for offline use. Select **Check expected result (operator only)** after generation. The API also returns the expected match in the private inventory under `handover_trace`, `restore_trace` or `routing_trace`.
+
+The four preview methods are disabled by default in both the UI and the API. For an isolated evaluation, run `python app.py --preview-methods --open` in the project virtual environment or `.\Physalia.exe --preview-methods` in the Windows distribution. The option applies only to that server instance. Generation does not deploy files or start delivery or monitoring.
 
 Path Maze creates a finite folder tree using a Windows, Unix-like or macOS naming profile. It aims to increase selection work during manual investigation or when important-file search tools include decoys among their candidates, potentially burying genuine files. Classification, automatic filtering and bulk or parallel processing can reduce the effect; delay or missed targets are not guaranteed. Sparse Decoy creates a synthetic file with a large logical size and small initial allocation. Additional work is only possible when a process handles the full file without recognizing sparse regions; partial processing and size exclusions reduce the effect. Writes and copies may consume the logical size and disrupt operations or recovery, so monitor free capacity. It does not stop ransomware. The extension is cosmetic; the content does not match that format.
 

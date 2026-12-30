@@ -105,6 +105,10 @@ def attach_inventory(asset, kind, settings, language):
     now = datetime.now(timezone.utc)
     inventory_name = asset.name + ".inventory.json"
     generation_details = {}
+    if kind == "web":
+        for key in ("handover_trace", "restore_trace", "routing_trace"):
+            if key in asset.summary:
+                generation_details[key] = asset.summary.pop(key)
     if kind == "nest":
         generation_details = {
             "primary_document_format": asset.summary.get("primary_document_format"),

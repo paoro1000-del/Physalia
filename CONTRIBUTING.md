@@ -6,6 +6,22 @@ Physalia is an early-stage defensive deception project. Contributions should imp
 
 This is currently a personal project, and pull requests from others are not being accepted for the time being. The guidance below describes project expectations but does not mean submissions are open.
 
+## Windows x64 release
+
+In a clean Windows x64 Python 3.11 virtual environment, run the following from the project root.
+
+Windows x64 の Python 3.11 で新しい仮想環境を用意し、プロジェクト直下で実行します。
+
+```powershell
+python -m pip install --require-hashes --no-deps --only-binary=:all: -r requirements.txt -r requirements-build.txt
+python -m pip check
+python scripts/build_windows.py
+```
+
+The build tests a fresh extraction before writing `dist/Physalia-Windows-x64.zip` and `dist/SHA256SUMS.txt`. The **Windows release** workflow supports manual builds without publication. Pushing a tag matching `v` plus the contents of `VERSION` publishes a GitHub Release after successful tests. Review quality checks and dependency advisories before tagging. The executable is unsigned.
+
+ZIPを展開してテストした後、`dist/Physalia-Windows-x64.zip` と `dist/SHA256SUMS.txt` を出力します。**Windows release** を手動実行すると公開せずにビルドできます。`VERSION` の値の先頭に `v` を付けたタグをプッシュすると、テスト成功後にGitHub Releasesへ公開します。タグを付ける前に品質チェックと依存関係の注意情報を確認してください。EXEは未署名です。
+
 ## Design and safety
 
 - Evaluate a method from the attacker's information and constraints. Include automated collection, AI-assisted analysis, parallel and offline work, short time budgets, and alternate paths to the real target.

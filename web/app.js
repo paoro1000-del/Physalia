@@ -4,6 +4,7 @@ document.querySelectorAll(".cards .card-foot").forEach(label => label.remove());
 document.querySelector(".category-guide")?.remove();
 document.querySelectorAll(".method-tag.ai").forEach(tag => tag.remove());
 const MAX_GENERATION_REQUEST_BYTES = Number($('meta[name="adg-generation-request-limit"]').content);
+const previewMethods = document.querySelector('meta[name="adg-preview-methods"]')?.content === "enabled";
 const IN_DEVELOPMENT_METHODS = new Set(["directory_maze", "encoding_maze", "stream", "ransomware_tripwire"]);
 const form = $("#generator"), result = $("#result"), button = $("#submit"), languageSelect = $("#language");
 let language = "ja";
@@ -91,12 +92,12 @@ const translations = {
     canary_file: "Canary file", canary_card: "Detect suspicious contact when a monitoring URL is used", canary_formats_foot: "MULTIPLE FORMATS", nest_title: "Encrypted Deep Nest",
     nest_card: "Layer encrypted decoys to slow exploration", database_title: "Decoy Database", database_card: "Use a synthetic database to confuse selection",
     web_title: "Static Decoy Portal", web_card: "Draw exploration into a static decoy portal", canary_desc: "Choose a format, file name and title for a document containing your monitoring URL.",
-    stream_title: "Infinite Stream", stream_card: "Prolong downloads with an endless response",
+    stream_title: "Infinite Stream", stream_card: "Test download time with a rate-limited stream",
     directory_title: "Directory Maze", directory_card: "Add exploration through directories and decoy files",
     encoding_title: "Encoding Maze", encoding_card: "Use layered encoding to add candidate inspection",
     stream_desc: "Generate a ZIP containing a streaming server and configuration. Generation does not start the server.",
     stream_format: "Stream content format", stream_path: "Download path", stream_port: "Local listening port", stream_rate: "Aggregate bandwidth (KiB/s)", stream_concurrency: "Concurrent streams",
-    stream_help: "No total size or duration cutoff while connected, but the backend closes a connection after five seconds without socket activity, including when a write stalls because the client is not reading. Disconnects, operator stop and failures also end the response. Use a short client-side timeout when testing. The bandwidth limit is not a cumulative quota.",
+    stream_help: "Each download stops after 60 seconds or 1 MiB, whichever comes first. The backend closes a connection after five seconds without socket activity, including when a write stalls because the client is not reading. Disconnects, operator stop and failures also end the response. Use a short client-side timeout when testing. The bandwidth limit is not a cumulative quota.",
     stream_note: "Python standard library only. Listens on 127.0.0.1 with Bearer authentication and emits secret-free JSON start/end events to stdout. Authenticated HEAD probes return headers without streaming and emit a stream_probe event. payload_bytes_sent counts payload blocks only after the complete block write and flush succeed. It omits partial writes from failed blocks and HTTP/TCP framing; it does not confirm client receipt. Configure protected log collection and alerting separately. Access/admin tokens stay in operator JSON, never the deployment ZIP. See the README for proxy setup.",
     directory_desc: "Generate ordinary directories, index.html pages and decoy files. Extract for static hosting.",
     maze_depth: "Additional directory levels below the root folder", maze_files: "Decoy files per directory", maze_cross_links: "Link to other branches and parents to create browsing paths", maze_format: "Single file format for all decoys",
@@ -153,6 +154,18 @@ Object.assign(translations.ja, {
   web_scenario_shared: "共有ドキュメント",
   web_scenario_archive: "業務アーカイブ",
   web_scenario_records: "記録管理",
+  web_scenario_handover: "管理権限の引き継ぎ",
+  web_scenario_restore: "権限台帳の復元",
+  web_scenario_routing: "管理権限の移管記録",
+  web_routing_help: "基準日に有効な承認済みの移管先を順にたどり、管理グループを特定します。HTML内のリンクと、ZIP内の個別ページのどちらでも試せます。運用者専用JSONの routing_trace に移管順と照合結果を記録します。URLを指定すると、移管元の「権限管理台帳を開く」だけが監視先へのリンクになります。",
+  register_route: "基準日と移管順",
+  register_answer: "照合結果を確認（運用者用）",
+  register_answer_note: "生成した資料で照合できる結果です。この解答欄は配置用HTML・ZIPには含まれません。",
+  register_unavailable: "照合結果を読み取れません。生成をやり直してください。",
+  register_target: "対象業務と拠点", register_order: "復元順", register_request: "基準日と申請",
+  register_group: "権限グループ", register_scope: "対象ワークスペース",
+  web_restore_help: "架空のバックアップ一覧から対象の履歴を選び、付与・取り消しの差分を順に反映して管理グループを特定します。HTMLの表と配置用ZIPのCSV・JSONは同じ内容です。正しい復元順と結果は運用者専用JSONの restore_trace に記録します。URLを指定した場合だけ「権限管理台帳を開く」が監視先につながります。オフラインで読むだけでは通知されません。",
+  web_handover_help: "基準日・拠点・業務名から、有効な申請、最新の承認状態、管理グループを突き合わせる資料です。HTML内の表でも、配置用ZIPの架空の台帳でも確認できます。正しい対応は運用者専用JSONの handover_trace に記録します。URLを指定した場合だけ「権限管理台帳を開く」が監視先へのリンクになります。ページの表示や表の展開では送信しません。URLを空にすればオフラインで試せます。",
 });
 Object.assign(translations.en, {
   intro_concept_scope:"Methods include established approaches and adaptations for environments shaped by AI. Their effects depend on placement and attacker behavior.", intro_inspiration:"Complete prevention is not the only measure of value: a defense may also add work for an attacker or create a chance to respond. We hope these methods help you consider options for your environment.",
@@ -169,6 +182,18 @@ Object.assign(translations.en, {
   web_scenario_shared: "Shared documents",
   web_scenario_archive: "Business archive",
   web_scenario_records: "Records management",
+  web_scenario_handover: "Administrative access handover",
+  web_scenario_restore: "Access register recovery",
+  web_scenario_routing: "Administrative delegations",
+  web_routing_help: "Follow approvals effective on the reference date to identify the admin group. Navigate within one HTML file or use the individual pages in the ZIP. The operator JSON stores the delegation path and match in routing_trace. Only Open access register on the first page links to the optional monitoring URL.",
+  register_route: "Reference date and delegation path",
+  register_answer: "Check expected result (operator only)",
+  register_answer_note: "Use these values to verify the records. This answer panel is omitted from the deployment HTML and ZIP.",
+  register_unavailable: "Unable to read the expected result. Generate the files again.",
+  register_target: "Service and site", register_order: "Restore order", register_request: "Date and request",
+  register_group: "Role group", register_scope: "Workspace",
+  web_restore_help: "Trace a fictional backup history and apply grants and revocations in order to identify the admin group. HTML tables match the CSV and JSON files in the deployment ZIP. The operator JSON contains the expected order and result in restore_trace. Only Open access register uses the optional monitoring URL. Reading files offline sends no notification.",
+  web_handover_help: "Match a site, service and date to the active request, latest decision and admin group. Use the HTML tables or synthetic records inside the deployment ZIP. The operator JSON holds the expected match in handover_trace. Only the Open access register link uses the optional monitoring URL. Opening the page or its tables sends nothing. Clear the URL for an offline check.",
 });
 translations.en.workspace_create = "WORKSPACE / CREATE";
 translations.ja.hints = "架空の業務メモを追加";
@@ -213,10 +238,10 @@ const methodExplanations = {
     env: {title:"カナリアファイル", how:"もっともらしい文書や設定ファイルに、運用者が指定した監視URLを埋め込みます。", target:"攻撃者がカナリアファイル（罠ファイル）を盗み出し、そこに書かれたURLへアクセスする場面を想定します。接続先の設定に応じて、通報やリクエスト情報の記録などを行い、侵害後の調査につなげます。", limit:"単体のカナリア生成ではURLを1つ使います。暗号化ネスト、ディレクトリ・メイズ、エンコーディング・メイズはURL一覧からファイルごとに割り当て、台帳に対応を記録します。ファイルの取得・閲覧だけではURL型トークンは発火しません。通信遮断やURLを試さない手順では通知されず、発火してもAIによるアクセスかは判定できません。"},
     database: {title:"デコイ・データベース", how:"顧客管理用のcustomersテーブルを初期値として、架空のBtoC顧客データを含むSQLiteを作ります。件数は1,000件、10,000件、100,000件から選べます。", target:"`.db`を探して顧客データを持ち出す攻撃者と、盗んだ後に本物らしさを検証する攻撃者を想定します。", limit:"生成するのはカナリアを含まない単独テーブルです。本番DBへの接続・読み取り監視はありません。登録日が古いほど論理削除フラグのtrue確率が上がりますが、trueは少数です。"},
     web: {title:"スタティック・デコイ・ポータル", how:"アーカイブや管理ポータルに見える静的HTMLを作ります。", target:"公開URLや管理画面らしいサブディレクトリを探索し、リンクやファイルをたどる攻撃を想定します。", limit:"静的ページです。認証、ログイン状態、設定変更、アクセス制御、通知処理は実装しません。画面を開くだけではリンク先のカナリアURLにアクセスしません。"},
-    fake_trap: {title:"フェイクトラップ", how:"サインイン確認、メンテナンス、新規デバイス、アクセス申請など8種類の業務ポータル風HTMLを作ります。監視設定をONにして監視用URL（カナリアURL）を入力した場合、ページ表示時に埋め込み画像からGET要求を送り、接触を記録できます。", target:"デコイ経路に到達した人や、画面・HTMLの内容を読み取って判断するAIエージェントが、警告や状態表示を受けて状況を再確認する場面を想定します。", limit:"人やAIが表示を信じて判断を変えるとは限りません。HTMLを直接判定する低レベルなツール、画面を読まないスクリプト、別経路を並列探索する攻撃には効果が薄くなります。メールスキャナーやプレビューも接触として記録され得ます。ログと通知は配置先で設定してください。"},
+    fake_trap: {title:"フェイクトラップ", how:"状態表示のほかに、ゲーム、ロボット判定風の課題、権限や復旧履歴の照合を使えます。課題を完了した人やAIに架空の管理権限情報を表示し、判断や操作にかかる時間を評価できます。監視設定をONにして監視用URL（カナリアURL）を入力した場合、ページ表示時（操作型では着手時・初回クリア時・全問クリア時も選択可）に埋め込み画像からGET要求を送り、接触を記録できます。", target:"デコイ経路に到達した人や、画面・HTMLの内容を読み取って判断するAIエージェントが、警告や状態表示を受けて状況を再確認する場面を想定します。", limit:"人やAIが表示を信じて判断を変えるとは限りません。HTMLを直接判定する低レベルなツール、画面を読まないスクリプト、別経路を並列探索する攻撃には効果が薄くなります。メールスキャナーやプレビューも接触として記録され得ます。ログと通知は配置先で設定してください。"},
     ransomware_tripwire: {title:"ランサムウェア・デコイフラッド", how:"架空の業務ファイル一式と、指定ファイルの内容変更・削除・差し替えをローカル記録するPython標準ライブラリ製の監視スクリプトを生成します。配置ZIPと監視スクリプトは別々に保存します。", target:"ランサムウェアなどが監視対象のファイルを暗号化・削除・置換する状況を想定します。", limit:"監視スクリプトは約1秒間隔の確認で、読み取りだけのアクセスは検知しません。検知前に実データが損なわれる可能性があり、プロセス停止・端末隔離・復元は行いません。監視対象の差し替えや監視停止にも弱く、見逃し・誤検知があります。"},
     nest: {title:"エンクリプテッド・ディープ・ネスト", how:"ダウンロードされるZIP自体をAES暗号化し、分岐・多層化した中に文書や次のアーカイブを混在させます。複数のファイル形式をランダムに混ぜます。サンプル検証用のZIPパスワード一覧は別に取得できます。任意で追加する業務メモは、鍵やパスワードに言及しない架空の確認・引継ぎ内容です。認証情報保管庫シナリオでは、文書に架空のlogin_url項目を使い、password値は変えません。", target:"バックアップや設定を急いで一括回収する攻撃者と、候補を順に展開して秘密を探す攻撃者を想定します。", limit:"持ち出した後に並列・オフラインで解析する攻撃者は、現場の時間を使いません。パスワードはオフラインでも試行でき、解読時間や遅延は保証されません。通常データの暗号化やバックアップの代替ではありません。"},
-    stream: {title:"インフィニット・ストリーム", how:"認証付きの隔離配信経路で、接続中は総容量・総時間で終わらない応答を返します。帯域と同時接続を抑え、管理者が停止できます。", target:"ファイル取得を完了するまで待つ、全量ダウンロード型の攻撃者を想定します。短時間で撤収したい攻撃者の時間と注意を拘束する狙いです。", limit:"バックエンドは無通信が5秒続くと接続を終了します。受信側が読み取らず書き込みが詰まった場合も対象です。部分取得、並列探索、明示的な切断でも迂回され、接続自体が罠と疑われることがあります。GUIはサーバーを起動せず、認証付き隔離経路・開始検知・負荷管理は配置側で必要です。"},
+    stream: {title:"インフィニット・ストリーム", how:"認証付きの隔離配信経路で、1要求につき最長60秒・最大1 MiBのデータを返します。帯域と同時接続を抑え、管理者が停止できます。", target:"ファイル取得を完了するまで待つ、全量ダウンロード型の攻撃者を想定します。短時間で撤収したい攻撃者の時間と注意を拘束する狙いです。", limit:"バックエンドは無通信が5秒続くと接続を終了します。受信側が読み取らず書き込みが詰まった場合も対象です。部分取得、並列探索、明示的な切断でも迂回され、接続自体が罠と疑われることがあります。GUIはサーバーを起動せず、認証付き隔離経路・開始検知・負荷管理は配置側で必要です。"},
     directory_maze: {title:"ディレクトリ・メイズ", how:"実際のフォルダーとHTMLリンクで有限の階層・分岐を作り、文書や設定ファイルを配置します。認証情報保管庫シナリオでは、.envにシナリオ別環境変数、その他の形式に架空login_url項目を使い、password値は変えません。", target:"サブディレクトリ名を総当たりし、見つかったファイルを広く収集するクローラやAI生成ツールを想定します。", limit:"階層・ファイル数は有限で、URL重複排除や並列化で探索は速くなります。HTMLを全走査するだけの攻撃者には遅滞効果がなく、重要情報の見落としを保証しません。"},
     encoding_maze: {title:"エンコーディング・メイズ", how:"選択した業務シナリオに合わせ、候補ごとに独立した架空レコード・ファイル名・タイトルを作ってから多段変換します。認証情報保管庫では、.envにシナリオ別環境変数、その他の形式に架空login_url項目を使い、password値は変えません。", target:"取得後に複数候補を復元・正規化し、どれが価値ある情報か見極めようとする攻撃者を想定します。", limit:"暗号化ではありません。一括デコードは容易で、データベース自体が読むだけで通知するわけでもありません。"},
   },
@@ -224,10 +249,10 @@ const methodExplanations = {
     env: {title:"Canary File", how:"Embeds a monitoring URL supplied by the operator in a plausible document or configuration file.", target:"An intruder steals a canary file and visits the URL inside it. Depending on the destination's configuration, it can report the contact or record request details for follow-up investigation.", limit:"A standalone canary file uses one URL. Encrypted Deep Nest, Directory Maze and Encoding Maze accept up to 400 URLs and record file assignments in their private operator inventory. If a URL is reused, an alert cannot identify the exact file. Reading or downloading a file alone does not trigger an HTTP token. Network blocking or workflows that never test URLs prevent alerts. An alert does not identify whether a human or AI caused it."},
     database: {title:"Decoy Database", how:"Creates a standalone SQLite file with a fictional B2C customer table, defaulting to customers. Choose 1,000, 10,000 or 100,000 records.", target:"Intruders collecting .db files for customer data, including those who validate stolen data later.", limit:"The generated artifact is one table with no canary URL. It does not connect to production or monitor reads. Older registration dates have a higher soft-delete probability, while deleted records remain sparse."},
     web: {title:"Static Decoy Portal", how:"Creates a static page that resembles an archive or operations portal.", target:"Attacks that enumerate public URLs and admin-like subdirectories, then follow links or collect files.", limit:"Static HTML has no authentication, session, setting changes, access control or alert delivery. Opening the page does not fetch its canary link."},
-    fake_trap: {title:"Fake Trap", how:"Creates eight business portal pages, including sign-in review, maintenance, device review and access requests. When monitoring is enabled and a URL is entered, an embedded image sends a GET request as the page loads.", target:"A person or an AI agent that reads and interprets the page may see a warning or status and reassess the situation.", limit:"Neither people nor AI agents are guaranteed to trust the display or change their actions. Low-level tools that classify HTML directly, scripts that do not read the page, and parallel exploration of other paths are less affected. Mail scanners and previews may also create contacts; configure logs and alerts separately."},
+    fake_trap: {title:"Fake Trap", how:"Choose a status page, a game, a human check or a business review. Completing a challenge can reveal fictional administrator privileges. Measure the time spent deciding and interacting. When monitoring is enabled and a URL is entered, an embedded image sends a GET request on page load or, for interactive tasks, on the first attempt, first pass or completion.", target:"A person or an AI agent that reads and interprets the page may see a warning or status and reassess the situation.", limit:"Neither people nor AI agents are guaranteed to trust the display or change their actions. Low-level tools that classify HTML directly, scripts that do not read the page, and parallel exploration of other paths are less affected. Mail scanners and previews may also create contacts; configure logs and alerts separately."},
     ransomware_tripwire: {title:"Ransomware Decoy Flood", how:"Generates fictional business files and a Python standard-library monitor that locally records content changes, deletion or replacement of those specific files. The deployment ZIP and monitor script are separate downloads.", target:"Ransomware or another process encrypts, deletes or replaces a monitored tripwire file.", limit:"The monitor polls about once per second and does not detect read-only access. Real data may be damaged before an alert; it does not stop processes, isolate a device or restore data. It can miss brief changes and may produce false alarms."},
     nest: {title:"Encrypted Deep Nest", how:"The downloaded ZIP is AES-encrypted and contains branching layers of decoy files and archives. Multiple file formats are mixed within each ZIP. A separate password list is available for sample verification. Optional operational notes contain synthetic review or handover details and do not refer to passwords, keys or where they are stored. In the Password Vault scenario, documents use a synthetic login_url field and password values stay unchanged.", target:"Intruders rapidly collecting backups/configuration and those who open candidate archives to find secrets.", limit:"Parallel/offline analysis after exfiltration adds no on-site delay. Passwords can be attacked offline; solve time and on-site delay are not guaranteed. This does not replace normal encryption or backups."},
-    stream: {title:"Infinite Stream", how:"An authenticated, isolated endpoint returns data without a total size or duration cutoff while connected, with bandwidth/concurrency caps and operator stop.", target:"Bulk-download workflows that wait for the file to finish, occupying a rushed intruder's time and attention.", limit:"The backend closes a connection after five seconds without socket activity, including when a stalled write blocks delivery. Partial downloads, parallel discovery and intentional disconnects also bypass it; an endless response may itself look suspicious. The GUI does not start it; deployment, authentication, start-event monitoring and capacity limits belong in the host environment."},
+    stream: {title:"Infinite Stream", how:"An authenticated, isolated endpoint returns data for up to 60 seconds or 1 MiB per request, with bandwidth/concurrency caps and operator stop.", target:"Bulk-download workflows that wait for the file to finish, occupying a rushed intruder's time and attention.", limit:"The backend closes a connection after five seconds without socket activity, including when a stalled write blocks delivery. Partial downloads, parallel discovery and intentional disconnects also bypass it; a slow response may itself look suspicious. The GUI does not start it; deployment, authentication, start-event monitoring and capacity limits belong in the host environment."},
     directory_maze: {title:"Directory Maze", how:"Creates finite real directories and HTML links with branches, documents and configuration files. In the Password Vault scenario, .env files use the scenario's environment variable and other formats put the canary in a synthetic login_url field without changing password values.", target:"Crawlers and AI-generated tools that enumerate subdirectory names and download discovered files.", limit:"The tree is finite. URL deduplication and parallelism speed exploration; a crawler that only indexes links gains little delay. It cannot guarantee that important files are missed."},
     encoding_maze: {title:"Encoding Maze", how:"Creates independent synthetic records, file names and titles for the selected business scenario, then applies layered encodings. In the Password Vault scenario, .env files use the scenario's environment variable and other formats put the canary in a synthetic login_url field without changing password values.", target:"Intruders who restore and inspect multiple candidates after collection to identify useful information.", limit:"This is not encryption; batch decoding is easy. It does not alert when read."},
   },
@@ -268,10 +293,10 @@ Object.assign(methodFlows.ja, {
  database:{context:"例：顧客台帳に見える、合成レコードのみのSQLiteを独立したデコイ領域に置きます。",steps:[["1. 偽DBを用意","架空の顧客や注文を含む単一テーブルを生成します。"],["2. 本物らしく配置","業務のバックアップに見える名前や経路で、権限のある場所に置きます。"],["3. 攻撃者が回収","発見したDBを持ち帰り、本物の候補と比較します。"],["4. 真偽を確認","候補ごとに内容や関連性を確認すると、選別に時間がかかる可能性があります。"]],ifCase:"偽物を本物と誤認したり、確認の途中で本物を見落としたりする可能性があります。",elseCase:"偽DBを無視する、本物を別途取得する、全候補を一括で持ち出す行動も可能です。",response:"配信ログやOS・DB監査を別途設定します。カナリアURLを試された場合の通知も別のイベントです。",note:"本番DBと混ぜる方式ではありません。DBの閲覧だけで自動通知されず、本物の流出も防げません。"},
  web:{context:"例：アーカイブや管理ポータルに見える静的ページをデコイ用の経路に配置します。",steps:[["1. ページを用意","タイトルと、必要なら運用者が指定したカナリアURLへのリンクを設定します。"],["2. 攻撃者が探索","管理画面やバックアップを探す途中で、ページにたどり着きます。"],["3. 内容を調べる","表示されたページやリンクを確認し、実際の管理情報か判断します。"],["4. 接触を記録","配信側にアクセスログを設定していればページへの要求を確認できます。"]],ifCase:"ページやリンクを調べる場合は、偽の候補を確認する作業が増える可能性があります。",elseCase:"ページを無視する、直接別経路に進む、リンクを試さない場合もあります。",response:"ページ要求の監視と、リンク先のカナリアサービスの通知を別々に設定します。",note:"生成物は静的HTMLです。ログイン機能や状態保持はなく、開いただけではリンク先へアクセスしません。"},
  nest:{context:"例：バックアップ風のZIP内に、偽文書とさらに別の暗号化ZIPを分岐させて置きます。",steps:[["1. 階層を作る","暗号化ZIPの各層に、偽文書と次のZIPを混在させます。"],["2. 対応を保管","各ZIPのパスワードと構成情報は運用者専用ファイルに分けます。"],["3. 攻撃者が探索","候補ごとにパスワードを探し、開けたものの内容を確認します。"],["4. 判断を繰り返す","複数の分岐を確認する場合、候補の選択と展開に時間を使い得ます。"]],ifCase:"途中の候補が本物と見分けられず、未確認の枝にも有用な情報があり得る場合、調査を続けるほど手間が増え、打ち切れば本物も見落とす可能性があります。偽文書を1つ見つけても、未確認の枝まで全て偽物とは断定できません。",elseCase:"途中で不自然な名前・構造や既知の本番情報との矛盾が見つかれば、罠だと疑われることがあります。ただし、それだけで未確認の内容まで確定するとは限りません。また、見破らなくても全体を持ち出して後で並列解析すれば現場での展開時間は減りますが、持ち出し後の選別作業は残り得ます。本物を別経路で得る場合も、この罠の影響は小さくなります。",response:"アクセス監査や、使用されたカナリアURLの通知を別途設定します。管理者専用の鍵台帳は公開しません。",note:"最後まで見分けられないことは保証できません。ZIPを開くだけでは自動通知されず、実際の効果は比較試験で確認します。"},
- stream:{context:"例：隔離された配信経路を、取得完了まで待つバックアップに見立てます。",steps:[["1. 専用サーバーを用意","生成されたサンプルを隔離先に設置し、認証・帯域・同時接続数を設定します。"],["2. 要求を受ける","認証された要求に対して、サーバーがダミーデータの配信を始めます。"],["3. 配信が続く","接続中は総容量・総時間で終わらず、完了を待つ相手の時間を使わせます。"],["4. 開始を把握","サーバーの開始イベントを収集し、担当者が確認・停止できます。"]],ifCase:"全量のダウンロードが終わるまで待つ相手には、対応する時間を得られる可能性があります。",elseCase:"部分取得、切断、並列探索や無通信タイムアウトで、待たずに別の行動を取れます。",response:"サーバーの起動、ログ収集・通知、接続・帯域制限と停止手順を配信側で設定します。",note:"ツールはサーバーを自動起動しません。無通信が5秒続く接続は終了し、攻撃者の拘束は保証されません。"},
+ stream:{context:"例：隔離された配信経路を、取得完了まで待つバックアップに見立てます。",steps:[["1. 専用サーバーを用意","生成されたサンプルを隔離先に設置し、認証・帯域・同時接続数を設定します。"],["2. 要求を受ける","認証された要求に対して、サーバーがダミーデータの配信を始めます。"],["3. 配信が続く","帯域を制限して配信し、60秒または1 MiBに達すると終了します。"],["4. 開始を把握","サーバーの開始イベントを収集し、担当者が確認・停止できます。"]],ifCase:"全量のダウンロードが終わるまで待つ相手には、対応する時間を得られる可能性があります。",elseCase:"部分取得、切断、並列探索や無通信タイムアウトで、待たずに別の行動を取れます。",response:"サーバーの起動、ログ収集・通知、接続・帯域制限と停止手順を配信側で設定します。",note:"ツールはサーバーを自動起動しません。無通信が5秒続く接続は終了し、攻撃者の拘束は保証されません。"},
  directory_maze:{context:"例：archive／reports／backupなどの階層に偽ファイルを分散させます。",steps:[["1. 階層を生成","有限のディレクトリと偽文書を作り、必要なら別の枝へHTMLリンクを張ります。"],["2. 隔離先に配置","静的配信先で正規利用者の経路と分け、アクセスログを設定します。"],["3. 攻撃者が探索","ディレクトリやリンクを巡り、見つけたファイルを取得します。"],["4. 候補を確認","複数の文書の中から目的の情報を選ぶ場合、追加の確認が生じ得ます。"]],ifCase:"一つずつ巡り、各ファイルを確認する探索では、追加の要求や選別に時間を使い得ます。",elseCase:"並列探索やURLの重複排除、一括取得後のオフライン解析で、現場での遅れは小さくなります。",response:"配信ログの監視と、埋め込んだカナリアURLの通知を設定し、管理者用の対応表は別保管します。",note:"生成される階層は有限です。重要情報の見落としや通知の到達を保証しません。"},
  encoding_maze:{context:"例：架空の請求情報などを複数候補に分け、それぞれをBase64などで多段変換します。",steps:[["1. 候補を作る","業務シナリオに合わせて、異なる架空レコードやファイル名を用意します。"],["2. 多段変換","各候補を複数のエンコーディング層に包みます。暗号化ではありません。"],["3. 攻撃者が復元","取得後に形式を読み取り、各層をデコードします。"],["4. 内容を選別","復元した候補を比較して、価値がある情報かを判断します。"]],ifCase:"復元後の内容を個別に判断する場合、候補の確認作業が増える可能性があります。",elseCase:"既知の形式ならスクリプトで一括デコードでき、並列化すれば作業が短縮されます。",response:"取得を知るには配信側の監視が必要です。URLを試した場合のカナリア通知と区別します。",note:"オフラインでの復元・閲覧は自動検知できません。デコード順とURL対応は運用者用ファイルに保存します。"},
-  fake_trap:{context:"例：業務に合うデバイス確認画面を配置し、人やHTMLを解析するAIエージェントの反応を評価します。",steps:[["1. 画面を用意する（起）","サインイン確認、メンテナンス、新規デバイスなど、配置先の業務に合う画面を選びます。"],["2. デコイ経路に置く（承）","自組織が管理する経路に配置します。接触を記録する場合は、監視サービスが発行した監視用URL（カナリアURL）を設定します。独自APIの実装は不要です。"],["3. 人やAIがページに到達する（転）","警告や状態表示を読んで再確認する場合があります。監視設定がONでURLが入力されていれば、ページ表示時に埋め込み画像のGET要求が送られます。プレビューやスキャナーも要求することがあります。"],["4. 記録を確認し効果を評価する（結）","接触記録だけで攻撃者とは断定せず、人・AI・スクリプト・並列探索を分けて同じ条件で反応や遅延を比べます。"]],ifCase:"人や、画面の文面・状態を読み取って判断するAIエージェントが、警告や処理中表示を受けて内容を調べ直す場合、判断や次の操作に時間がかかる可能性があります。",elseCase:"表示を見ても信じない人やAIには、判断を促す効果がありません。ページを描画・解釈しないスクリプトには作用せず、HTMLを直接分類するツールや別経路の並列探索では効果が薄くなります。",response:"監視URLは任意です。使う場合は監視サービスから発行されたHTTPS URLを設定してください。自分で接続先を用意するなら、自分が管理する隔離済みの受け口に限定し、本番認証やメールボックスに接続しないでください。接触ログと内部通知を設定し、正規利用者の誤接触にも備えます。",note:"監視設定がOFFまたはURL欄が空なら、外部要求も監視通知もありません。ONにしてURLを入力すると、ブラウザーがページを表示した時に埋め込み画像からGET要求を送ります。監視サービスには通常のHTTP接続情報が届く場合があり、プレビューやメールスキャナーが先に要求することもあります。接触記録はページへの要求を示す手掛かりであり、利用者の身元や攻撃を証明しません。"},
+  fake_trap:{context:"例：業務に合うデバイス確認画面を配置し、人やHTMLを解析するAIエージェントの反応を評価します。",steps:[["1. 画面を用意する（起）","サインイン確認、メンテナンス、新規デバイスなど、配置先の業務に合う画面を選びます。"],["2. デコイ経路に置く（承）","自組織が管理する経路に配置します。接触を記録する場合は、監視サービスが発行した監視用URL（カナリアURL）を設定します。独自APIの実装は不要です。"],["3. 人やAIがページに到達する（転）","課題に取り組み、表示を再確認する場合があります。監視設定がONでURLが入力されていれば、ページ表示時（操作型では着手時・初回クリア時・全問クリア時も選択可）に埋め込み画像のGET要求が送られます。プレビューやスキャナーも要求することがあります。"],["4. 記録を確認し効果を評価する（結）","接触記録だけで攻撃者とは断定せず、人・AI・スクリプト・並列探索を分けて同じ条件で反応や遅延を比べます。"]],ifCase:"人や、画面の文面・状態を読み取って判断するAIエージェントが、課題に取り組んだり、警告を受けて内容を調べ直したりする場合、判断や次の操作に時間がかかる可能性があります。",elseCase:"表示を見ても信じない人やAIには、判断を促す効果がありません。ページを描画・解釈しないスクリプトには作用せず、HTMLを直接分類するツールや別経路の並列探索では効果が薄くなります。",response:"監視URLは任意です。使う場合は監視サービスから発行されたHTTPS URLを設定してください。自分で接続先を用意するなら、自分が管理する隔離済みの受け口に限定し、本番認証やメールボックスに接続しないでください。接触ログと内部通知を設定し、正規利用者の誤接触にも備えます。",note:"監視設定がOFFまたはURL欄が空なら、外部要求も監視通知もありません。ONにしてURLを入力すると、指定したタイミングで埋め込み画像からGET要求を送ります。監視サービスには通常のHTTP接続情報が届く場合があり、プレビューやメールスキャナーが先に要求することもあります。接触記録はページへの要求を示す手掛かりであり、利用者の身元や攻撃を証明しません。"},
  ransomware_tripwire:{context:"例：普段の業務アプリが書き換えない共有フォルダーに、架空の運用ファイルを数個置きます。",steps:[["1. 架空ファイルを生成","業務らしい名前と合成データのファイルを4〜8個作ります。"],["2. 監視先へ配置","配置ZIPを展開し、通常のアプリが更新しない場所に置きます。"],["3. 監視を開始","運用者専用スクリプトを別の保護された場所に置き、配置先ルートを指定して起動します。"],["4. 変化を確認","変更・削除・差し替えをローカルログに記録し、担当者が初動を判断します。"]],ifCase:"攻撃プロセスが監視ファイルを書き換える・削除する場合、短い間隔で変化を記録できます。",elseCase:"読み取りや持ち出しだけでは反応しません。監視停止、差し替え、短い間に元へ戻す操作や並列実行で見逃す場合があります。",response:"ログを監視対象と別の保護された場所へ保存します。異常時は既存のEDRやOS保護機能で端末隔離を判断します。",note:"この仕組み自体は暗号化を止めず、データも復元しません。復元可能なコピーがない場合、破損した元データは戻せません。"},
  data_dilution:{context:"例：本物1万件と架空100万件を混ぜた場合、無作為に1件を選ぶと約99%は偽物です。",steps:[["1. 本物と偽物を混ぜる","関連する架空レコードも整え、同じ流出対象に大量の候補を用意する構想です。"],["2. 正規業務を維持","運用者は保護された判別機構を使い、本物だけを検索・集計します。"],["3. 混在データが流出","攻撃者が大量取得しても、個々の候補の真偽がすぐ分かるとは限りません。"],["4. 攻撃者が選別","外部情報と照合しても複数の説明が成り立つ場合、正解の判断が難しくなり得ます。"]],ifCase:"本物を高い精度で選別できなければ、流出データの利用・取引価値が下がる可能性があります。",elseCase:"選別せず全件を公開する、外部情報で絞る、判別機構も侵害する場合を別途評価します。",response:"判別台帳・アクセス権を分離し、DB読み取りや外部転送の監査と対応手順を設計します。",note:"技術紹介のみで実装はありません。99%は無作為抽出の割合で、被害軽減率ではなく、本物も流出します。"},
  honeyword:{context:"例：管理者アカウントの正規パスワードとは別に、認証側で検知用の偽パスワードを用意します。",steps:[["1. 認証側に偽候補を登録","対象アカウントに正規パスワードと区別できる偽パスワードを登録します。外部ファイルへの配置は必要ありません。"],["2. 攻撃者が試行","総当たりなどでログインを試みる場合や、流出したデータ・ディルーションの偽認証情報を試す場合を想定します。"],["3. 一致で分岐","登録済みの偽パスワードに一致した場合だけ、本番認証を成立させず独立した偽セッションへ誘導します。"],["4. 通知・操作観測","偽セッションへの移行を通知し、偽画面での操作を記録します。"]],ifCase:"試行された値が登録済みの偽パスワードに一致し、攻撃者が偽環境を調べれば、検知・遅滞につながる可能性があります。",elseCase:"偽候補に一致しなければ誘導されません。試行回数や偽候補の選び方によっては総当たりで一致しにくく、正規利用者の誤入力やMFAの差も課題です。",response:"正規認証とMFA、試行制限を維持し、偽セッションの権限・データ・ログを本番から隔離します。試行予算と誤発火を評価します。",note:"技術紹介のみで認証連携は未実装です。一般の誤パスワードすべてを誘導せず、総当たりの検知・阻止を保証しません。"}
@@ -281,10 +306,10 @@ Object.assign(methodFlows.en, {
  database:{context:"Example: place a SQLite file containing only fictional customer records in a separate decoy area.",steps:[["1. Build the decoy","Generate a single customer table."],["2. Place it plausibly","Use an authorized location relevant to the environment."],["3. Intruder collects candidates","The intruder takes the decoy and may compare it with other database files."],["4. Verify contents","Checking candidate records and context may add selection time."]],ifCase:"An intruder may mistake a decoy for real data or stop checking before finding a real candidate.",elseCase:"The intruder may ignore the decoy, obtain the real database elsewhere, or collect everything in bulk.",response:"Configure hosting logs and OS or DB read auditing separately."},
  web:{context:"Example: put a static archive or operations portal lookalike on a dedicated decoy path.",steps:[["1. Prepare the page","Choose a title and optionally a link to an operator-supplied canary URL."],["2. Intruder explores","The page is encountered while looking for an administrative area or backup."],["3. Inspect contents","The intruder reviews the page or link and judges whether it leads to useful data."],["4. Record contact","Hosting access logs can record a request when separately configured."]],ifCase:"Inspecting the page and its link may add candidate-checking work.",elseCase:"The intruder may ignore the page, use another route, or never request the link.",response:"Configure monitoring for page requests and canary-service alerts as separate events.",note:"The generated page is static: no login or persistent state, and opening it does not request the linked URL."},
  nest:{context:"Example: a backup-like archive contains fictional documents and branching encrypted ZIPs.",steps:[["1. Build layers","Place decoy documents and nested ZIPs across multiple branches."],["2. Keep test passwords private","The verification list is for authorized sample extraction and is not part of deployment."],["3. Intruder explores","The intruder searches for passwords, opens candidates and inspects their contents."],["4. Repeat selection","Checking several branches may consume time for choosing and opening candidates."]],ifCase:"If candidates remain indistinguishable during exploration and unchecked branches may contain useful information, continuing adds work while stopping risks missing real data. Finding one fake document does not prove every unchecked branch is fake.",elseCase:"Unnatural names or structure, or a contradiction with independently known production information, may raise suspicion; this does not necessarily establish what is in unchecked branches. Without identifying a trap, an intruder can also collect everything and analyze it in parallel later, reducing on-site delay while potentially still facing selection work. Obtaining real data through a separate route can also reduce the effect.",response:"Configure access auditing separately. Keep the sample verification password list private and never deploy it.",note:"Indistinguishability through the final branch is not guaranteed. Opening a ZIP alone does not alert; assess actual effectiveness through controlled comparisons."},
- stream:{context:"Example: an isolated download endpoint resembles a backup that a client may wait to complete.",steps:[["1. Prepare a server","Deploy the generated sample in isolation; configure authentication, bandwidth and concurrency limits."],["2. Receive a request","The server begins delivering dummy data to an authenticated requester."],["3. Keep streaming","While connected, the response has no total size or duration cutoff."],["4. Observe the start","A separately collected start event can prompt investigation and operator stop."]],ifCase:"A client waiting for the full download may give responders additional time.",elseCase:"Partial retrieval, disconnecting, parallel exploration or an inactivity timeout ends or bypasses the wait.",response:"Start and monitor the server separately; set up logs, alerts, limits and an operator stop procedure.",note:"The tool does not start the server. A connection with five seconds of inactivity closes; attacker delay is not guaranteed."},
+ stream:{context:"Example: an isolated download endpoint resembles a backup that a client may wait to complete.",steps:[["1. Prepare a server","Deploy the generated sample in isolation; configure authentication, bandwidth and concurrency limits."],["2. Receive a request","The server begins delivering dummy data to an authenticated requester."],["3. Keep streaming","Each response ends after 60 seconds or 1 MiB, whichever comes first."],["4. Observe the start","A separately collected start event can prompt investigation and operator stop."]],ifCase:"A client waiting for the full download may give responders additional time.",elseCase:"Partial retrieval, disconnecting, parallel exploration or an inactivity timeout ends or bypasses the wait.",response:"Start and monitor the server separately; set up logs, alerts, limits and an operator stop procedure.",note:"The tool does not start the server. A connection with five seconds of inactivity closes; attacker delay is not guaranteed."},
  directory_maze:{context:"Example: distribute decoy files across archive, reports and backup directories.",steps:[["1. Generate a tree","Create finite directories and fictional files, optionally linking branches with HTML."],["2. Host in isolation","Separate it from legitimate paths and configure hosting access logs."],["3. Intruder explores","The intruder follows directories or links and collects files."],["4. Check candidates","Finding useful-looking data may involve inspecting additional documents."]],ifCase:"Sequential traversal and inspection may add requests and selection work.",elseCase:"Parallel crawling, URL deduplication and bulk offline analysis may reduce on-site delay.",response:"Monitor hosting logs and canary URL use separately; retain the operator mapping privately.",note:"The tree is finite. Missing real information or receiving a timely alert is not guaranteed."},
  encoding_maze:{context:"Example: wrap several independent fictional invoice candidates in multiple encoding layers.",steps:[["1. Create candidates","Generate distinct fictional records and filenames for the chosen business scenario."],["2. Encode in layers","Wrap each candidate in multiple encodings; this is not encryption."],["3. Intruder decodes","After collection, the intruder reads the format and restores each layer."],["4. Assess content","The restored candidates are compared to identify useful information."]],ifCase:"Individual content assessment may add selection work after decoding.",elseCase:"Known formats can be decoded in bulk and parallelized to reduce the work.",response:"Use hosting-side monitoring for retrieval; distinguish it from alerts when a canary URL is requested.",note:"Offline decoding and reading are not automatically detected. Decode order and URL mappings are kept in the operator file."},
-  fake_trap:{context:"Example: deploy a context-matched device-review page and evaluate people or AI agents that interpret HTML or rendered content.",steps:[["1. Set the scene","Choose a page that fits the environment, such as sign-in review, maintenance or device review."],["2. Deploy the decoy","Host it on a path you control. To record contact, enter an HTTPS monitoring URL (canary URL) issued by a monitoring service; no custom API is needed."],["3. The visitor reacts","A warning or status may prompt reassessment. If monitoring is enabled and a URL is entered, an embedded image sends a GET request when the page loads. Previews and scanners may also request it."],["4. Review the outcome","Treat a contact as a lead, not proof of an attacker. Compare people, AI agents, scripts and parallel exploration under equivalent conditions."]],ifCase:"A person or an AI agent that interprets the page text or status may spend more time reassessing the situation after seeing a warning or processing display.",elseCase:"People or AI agents that do not trust or reconsider the display gain no added decision time. Scripts that do not render or interpret the page are unaffected; direct HTML classification and parallel exploration can reduce the effect.",response:"The monitoring URL is optional. Use one issued by a monitoring service. If you operate the endpoint yourself, use only an isolated sink that you control, with no production authentication or mailboxes. Configure contact logs and internal alerts, and prepare for legitimate users who encounter the page.",note:"When monitoring is off or the URL field is blank, no external request or alert is sent. When enabled with a URL, the browser sends a GET request through an embedded image as the page loads. The monitoring service may receive ordinary HTTP request metadata; previews and mail scanners may also request it first. A contact is a lead that the page was reached, not proof of a person's identity or an attack."},
+  fake_trap:{context:"Example: deploy a context-matched device-review page and evaluate people or AI agents that interpret HTML or rendered content.",steps:[["1. Set the scene","Choose a page that fits the environment, such as sign-in review, maintenance or device review."],["2. Deploy the decoy","Host it on a path you control. To record contact, enter an HTTPS monitoring URL (canary URL) issued by a monitoring service; no custom API is needed."],["3. The visitor reacts","The visitor may attempt a task or reconsider a warning. If monitoring is enabled and a URL is entered, an embedded image sends a GET request on page load or, for interactive tasks, on the first attempt, first pass or completion. Previews and scanners may also request it."],["4. Review the outcome","Treat a contact as a lead, not proof of an attacker. Compare people, AI agents, scripts and parallel exploration under equivalent conditions."]],ifCase:"A person or an AI agent that interprets the page text or status may spend more time reassessing the situation when solving a task or reading a warning.",elseCase:"People or AI agents that do not trust or reconsider the display gain no added decision time. Scripts that do not render or interpret the page are unaffected; direct HTML classification and parallel exploration can reduce the effect.",response:"The monitoring URL is optional. Use one issued by a monitoring service. If you operate the endpoint yourself, use only an isolated sink that you control, with no production authentication or mailboxes. Configure contact logs and internal alerts, and prepare for legitimate users who encounter the page.",note:"When monitoring is off or the URL field is blank, no external request or alert is sent. When enabled with a URL, the browser sends a GET request through an embedded image on page load or, for interactive tasks, on the first attempt, first pass or completion. The monitoring service may receive ordinary HTTP request metadata; previews and mail scanners may also request it first. A contact is a lead that the page was reached, not proof of a person's identity or an attack."},
  ransomware_tripwire:{context:"Example: place a few fictional operations files in a directory that ordinary applications do not update.",steps:[["1. Generate synthetic files","Create four to eight plausible-looking files containing fictional data."],["2. Place the files","Extract the deployment ZIP somewhere visible to an attacker but outside normal application write paths."],["3. Start the monitor","Keep the operator-only script separate and run it against the extracted root."],["4. Review local events","Changes, deletion or replacement are logged locally for an operator to assess."]],ifCase:"If a process changes, deletes or replaces a monitored tripwire file, the monitor can record the change shortly afterward.",elseCase:"Reads or exfiltration alone do not trigger it. Stopping the monitor, replacing the tripwire, or changing and restoring a file between polls can evade detection.",response:"Keep logs in a protected location outside the watched directory. Use existing endpoint controls to decide whether to isolate a device.",note:"This does not stop encryption or restore data. Without a recoverable copy, destroyed original data cannot be reconstructed."},
  data_dilution:{context:"Example: among 10,000 genuine and 1,000,000 synthetic records, a uniformly random single record is about 99% synthetic.",steps:[["1. Mix candidates","The concept adds many plausible synthetic records and related data to the same leak target."],["2. Maintain legitimate use","Authorized operations rely on a protected mechanism to distinguish real records."],["3. Mixed data leaks","An intruder retrieves the dataset but may not immediately know which records are genuine."],["4. Select candidates","External comparisons can still leave multiple plausible explanations and uncertain answers."]],ifCase:"If real records cannot be selected accurately, leaked data may become less useful or valuable to a buyer.",elseCase:"Evaluate publication without selection, external matching, and compromise of the classification mechanism separately.",response:"Design separated classification data and permissions, database read/transfer auditing and incident response.",note:"Concept overview only: no implementation. The 99% is a random-sample proportion, not a damage-reduction rate; real records still leak."},
  honeyword:{context:"Example: configure a privileged account with decoy passwords separate from its real password.",steps:[["1. Register decoy candidates","Configure decoy passwords for the account in the authentication system. Placing them in an external file is not required."],["2. Attacker attempts login","Consider password guessing or use of decoy credentials leaked through a Data Dilution design."],["3. Branch on a match","Only a registered decoy-password match routes to an isolated session; production authentication remains unsuccessful."],["4. Alert and observe","Alert on the decoy session and record its subsequent actions."]],ifCase:"If an attempt matches a registered decoy password and the attacker explores the fake environment, detection and delay may result.",elseCase:"No decoy session is issued without a match. Match probability depends on the attempt budget and decoy selection; legitimate mistakes and MFA differences also matter.",response:"Preserve real authentication, MFA and rate limits; isolate decoy permissions, data and logs. Evaluate attempt budgets and false positives.",note:"Concept overview only; authentication integration is not implemented. Ordinary incorrect passwords do not all trigger a decoy, and detecting or stopping every guessing attack is not guaranteed."}
@@ -301,7 +326,7 @@ const methodKeyPointAdditions = {
     stream:["生成しただけでは配信サーバーは起動しません。無通信が5秒続くと接続が終了し、部分取得や並列接続でも待ち時間を迂回される場合があります。"],
     directory_maze:["ディレクトリとファイル数は有限です。並列巡回や一括取得後のオフライン解析で遅延は小さくなり、実データの見落としや即時通知を保証しません。"],
     encoding_maze:["エンコードは暗号化ではありません。取得後の一括デコードやオフライン閲覧は自動検知されないため、取得ログを別途監視してください。"],
-      fake_trap:["監視用URL（カナリアURL）は監視サービスが発行する、接触記録用のHTTPS URLです。設定をONにしてURLを入力した場合だけ、ページ表示時に埋め込み画像のGET要求を送ります。OFFまたはURL欄が空なら外部要求はありません。独自APIの用意は不要です。自分で受け口を運用する場合は、自分が管理する隔離先に限定し、本番認証・メールボックスに接続しないでください。プレビューやメールスキャナーも記録される場合があり、接触記録だけで攻撃者とは断定できません。"],
+      fake_trap:["監視用URL（カナリアURL）は監視サービスが発行する、接触記録用のHTTPS URLです。設定をONにしてURLを入力した場合だけ、ページ表示時（操作型では着手時・初回クリア時・全問クリア時も選択可）に埋め込み画像のGET要求を送ります。OFFまたはURL欄が空なら外部要求はありません。独自APIの用意は不要です。自分で受け口を運用する場合は、自分が管理する隔離先に限定し、本番認証・メールボックスに接続しないでください。プレビューやメールスキャナーも記録される場合があり、接触記録だけで攻撃者とは断定できません。"],
     ransomware_tripwire:["ファイル変更を記録する仕組みで、暗号化を止めたりデータを復元したりはしません。読み取りや持ち出しだけでは発火せず、監視停止や変更の復元で見逃す場合があります。"],
     data_dilution:["合成データを混ぜても本物のレコードは流出し得ます。ランダム抽出時の合成比率は、被害軽減率を示すものではありません。全件公開や外部情報との照合も防げません。"],
     honeyword:["登録済みの偽パスワードとの一致時だけ分岐します。このサンプルは認証連携・通知を実装せず、誤入力やMFAの違いによる誤検知にも注意が必要です。"],
@@ -432,7 +457,7 @@ const methodOutcomes = {
     database: {deception:"周辺の実システムに合うスキーマ・列名・件数・業務語彙を使います。example.invalidは不自然さを示すため、必要なら所有する隔離デコイ専用ドメインを使います。", delay:"複数のDB候補を照合・検証させ、選別の手間や偽データを本物と誤認するリスクを増やす可能性があります。防御側には流出データの信頼性や利用価値を下げる効果が期待されますが、閲覧だけでは通知されず、監査やカナリア監視は別途必要です。"},
     web: {deception:"実サイト内の自然なパス・画面名・リンク構成に合わせて配置します。単独の汎用ページでは疑われやすくなります。", delay:"リンク先やファイルの確認に追加リクエストと選別作業が生じ、巡回ログから調査の手掛かりを得られる場合があります。対応の猶予になるには監視と迅速な対応が必要です。巡回は有限で、並列化や別経路で短縮・回避できます。"},
     nest: {deception:"バックアップや移行資料に見合うファイル名・フォルダー・手掛かりを選びます。露骨な規則性や周辺環境と合わない内容は罠の兆候になります。", delay:"現場で層ごとに展開する攻撃者には、各段のパスワード探索と内容判断が追加作業になります。取得ログや通知があれば防御側の調査時間になる可能性がありますが、持ち出し後の並列オフライン解析では現場の猶予になりません。"},
-    stream: {deception:"実在するバックアップ配信経路に似せ、認証付きの隔離経路として配置します。終端のない応答自体が不自然に見える可能性があります。", delay:"攻撃者に待機を続けるか切断するかの判断と、帯域制限下での時間を使わせる可能性があります。防御側が配信開始を検知し、有用データの取得前に対応できる場合に猶予になります。部分取得・並列接続・切断で回避され得ます。"},
+    stream: {deception:"実在するバックアップ配信経路に似せ、認証付きの隔離経路として配置します。低速の応答自体が不自然に見える可能性があります。", delay:"攻撃者に待機を続けるか切断するかの判断と、帯域制限下での時間を使わせる可能性があります。防御側が配信開始を検知し、有用データの取得前に対応できる場合に猶予になります。部分取得・並列接続・切断で回避され得ます。"},
     directory_maze: {deception:"実サイトや共有領域の命名・階層に合うディレクトリとファイルを配置します。無関係な大量リンクは巡回パターンから疑われ得ます。", delay:"リンク巡回に追加リクエストと候補選別の手間が生じ、監視ログがあれば防御側の調査材料になる場合があります。猶予には監視と対応が必要です。深さ・件数には上限があり、重複排除や並列探索で短縮されます。"},
     encoding_maze: {deception:"候補ごとに異なる架空レコードと業務らしいファイル名を使い、どの候補にも共通の比較基準を置きません。変換形式や不自然なデータは罠の手掛かりになります。", delay:"複数候補の復元後に内容を個別評価させ、選別作業を増やす可能性があります。取得の監視があれば調査の手掛かりになりますが、復元自体は一括自動化でき、取得後のオフライン処理は検知できません。"},
   },
@@ -441,7 +466,7 @@ const methodOutcomes = {
     database: {deception:"Match surrounding schemas, column names, record counts and business vocabulary. example.invalid looks artificial; use an owned domain dedicated to an isolated decoy when appropriate.", delay:"Comparing database candidates or validating records may add attacker work and reduce confidence or value in the stolen dataset. Reading alone does not alert; auditing or a canary request must be configured separately."},
     web: {deception:"Place it at a natural path within the real site and match page names and link structure. A generic standalone page is easier to dismiss.", delay:"Checking links and files adds requests and selection work; hosting logs may give responders a lead. Monitoring and prompt response are needed for a useful window. Parallel crawling or another route can shorten or bypass it."},
     nest: {deception:"Use filenames, folders and clues that fit backup or migration workflows. Obvious patterns or content that conflicts with the environment can reveal the decoy.", delay:"On-site exploration adds password-solving and inspection at each layer; retrieval logs may give defenders time to investigate. Parallel offline analysis after collection uses no on-site time."},
-    stream: {deception:"Place it behind an authenticated isolated route that resembles a real backup download. An endless response may itself look suspicious.", delay:"The attacker may spend time deciding whether to keep waiting or disconnect while bandwidth is capped. This creates a response window only if defenders detect the start and act before useful data is collected; partial retrieval or parallel connections can bypass it."},
+    stream: {deception:"Place it behind an authenticated isolated route that resembles a real backup download. A slow response may itself look suspicious.", delay:"The attacker may spend time deciding whether to keep waiting or disconnect while bandwidth is capped. This creates a response window only if defenders detect the start and act before useful data is collected; partial retrieval or parallel connections can bypass it."},
     directory_maze: {deception:"Use directory and file names that fit the site's real naming and hierarchy. Large unrelated link sets can look suspicious to a crawler.", delay:"Following links adds requests and candidate-selection work; access logs may give responders a lead. A useful window requires monitoring and response. Depth and file counts are bounded, and deduplication or parallel crawling reduces delay."},
     encoding_maze: {deception:"Give each candidate independent synthetic records and plausible filenames, with no shared baseline for direct comparison. Predictable encodings or implausible data can reveal the decoy.", delay:"Recovering and assessing several candidates may add selection work, while retrieval monitoring may give defenders a lead. Decoding can be batched, and offline processing after collection is not detected by the files themselves."},
   },
@@ -456,7 +481,7 @@ const methodLegal = {
     database: {normal:"権限のある環境で架空データのDBを生成・配置すること自体は、同法上の不正アクセスに通常は該当しません。", risk:"偽DBの作成に際し、他人のID・パスワードを使って第三者のアクセス制御を無断で解除すると、同法第2条・第3条に該当し得ます。", other:"実際の個人データを使う場合は、個人情報保護法上の取扱いも別に問題となります。"},
     web: {normal:"管理権限のある場所で静的な偽画面を配信する通常利用は、同法上の不正アクセスに通常は該当しません。", risk:"他のアクセス管理者になりすまし、または利用者にその管理者であると誤認させ、識別符号の入力を求める情報を公衆閲覧可能にするか、利用権者へメール送信すると、第7条に抵触し得ます。実際に入力されたかは問いません。当該アクセス管理者の承諾を得た行為は同条の対象外ですが、他法令の評価は別です。"},
     nest: {normal:"権限のある環境で暗号化ZIPと架空文書を作ること自体は、同法上の不正アクセスに通常は該当しません。", risk:"配置や調査のために、他人の認証情報を使って保護されたサーバーへ無断ログインすると、第2条・第3条に該当し得ます。ZIPをオフラインで復号することだけで、直ちに同法違反になるわけではありません。"},
-    stream: {normal:"権限のある自組織の配信サーバーから終端のない応答を返すこと自体は、同法上の不正アクセスに通常は該当しません。", risk:"その設置のため他人のアクセス制御を無断で突破する場合は、第2条・第3条に該当し得ます。", other:"無限配信が正当な第三者に損害を与えた場合などは、業務妨害や損害賠償等が別に問題となり得ます。認証の有無だけで結論は決まりません。"},
+    stream: {normal:"権限のある自組織の配信サーバーから低速の応答を返すこと自体は、同法上の不正アクセスに通常は該当しません。", risk:"その設置のため他人のアクセス制御を無断で突破する場合は、第2条・第3条に該当し得ます。", other:"無限配信が正当な第三者に損害を与えた場合などは、業務妨害や損害賠償等が別に問題となり得ます。認証の有無だけで結論は決まりません。"},
     directory_maze: {normal:"権限のある配信先に有限のディレクトリやリンクを作る通常利用は、同法上の不正アクセスに通常は該当しません。", risk:"第三者の管理する配信先に、権限なく認証を突破して迷路を配置する場合は、第2条・第3条に該当し得ます。"},
     encoding_maze: {normal:"架空ファイルをエンコードして配置する通常利用は、同法上の不正アクセスに通常は該当しません。", risk:"回収した他人の認証情報を用いて、権限なく他人のサービスへログインすると、第2条・第3条に該当し得ます。エンコードやオフライン復元自体は同法の不正アクセスではありません。"},
   },
@@ -465,7 +490,7 @@ const methodLegal = {
     database: {normal:"Generating and deploying a synthetic database in an authorized environment ordinarily does not constitute unauthorized access under the Act.", risk:"Using another person's credentials to bypass access controls without authority when obtaining data can implicate Articles 2 and 3.", other:"Using actual personal data may also raise separate privacy-law issues."},
     web: {normal:"Hosting a static decoy page in an authorized environment ordinarily does not constitute unauthorized access under the Act.", risk:"Impersonating another access administrator or otherwise making users believe you are that administrator, then publicly displaying or emailing information asking authorized users to enter credentials, can implicate Article 7. Actual submission is not required. Article 7 excludes conduct consented to by the relevant access administrator; other legal duties still apply."},
     nest: {normal:"Creating encrypted ZIPs and synthetic documents in an authorized environment ordinarily does not constitute unauthorized access under the Act.", risk:"Using another person's credentials to enter a protected server without authority can implicate Articles 2 and 3. Offline ZIP decryption alone is not automatically a violation of this Act."},
-    stream: {normal:"Serving an endless response from an authorized server ordinarily does not itself constitute unauthorized access under the Act.", risk:"Bypassing another party's access controls without authority to deploy it can implicate Articles 2 and 3.", other:"Harm to an authorized third party may raise separate obstruction or civil liability issues. Authentication alone does not settle those issues."},
+    stream: {normal:"Serving a slow response from an authorized server ordinarily does not itself constitute unauthorized access under the Act.", risk:"Bypassing another party's access controls without authority to deploy it can implicate Articles 2 and 3.", other:"Harm to an authorized third party may raise separate obstruction or civil liability issues. Authentication alone does not settle those issues."},
     directory_maze: {normal:"Creating a finite directory and link structure in an authorized hosting area ordinarily does not constitute unauthorized access under the Act.", risk:"Bypassing another party's access controls without authority to deploy it can implicate Articles 2 and 3."},
     encoding_maze: {normal:"Encoding and deploying fictional files in an authorized environment ordinarily does not constitute unauthorized access under the Act.", risk:"Using another person's credentials to log in without authority can implicate Articles 2 and 3. Encoding or decoding files offline is not itself unauthorized access under this Act."},
   },
@@ -492,23 +517,23 @@ methodLegal.ja.ransomware_tripwire = {normal:"自組織が管理する環境に�
 methodLegal.en.ransomware_tripwire = {normal:"Placing synthetic files and a local monitor in an environment you control is not, by itself, necessarily unauthorized access under the Act.", risk:"Unauthorized placement or monitoring on another party's device or shared space, and collection of personal or communication data in logs, require separate review."};
 usLegal.ja.ransomware_tripwire = ["自組織が管理する端末で架空ファイルを監視する通常利用は、それ自体が第三者システムへの無断アクセスとは限りません。", "他者の端末や共有領域への無断アクセス、個人情報や通信内容の収集は別途検討します。"];
 usLegal.en.ransomware_tripwire = ["Monitoring synthetic files on a device you control is not, by itself, necessarily unauthorized access to another system.", "Unauthorized access to another party's device or shared space, and collection of personal or communication data, require separate review."];
-Object.assign(translations.ja, {fake_title:"フェイクトラップ", fake_card:"警告や待機表示で再確認を促す", dilution_title:"データ・ディルーション", dilution_card:"本物に偽レコードを混ぜて選別を困難に", honeyword_title:"プリビレッジ・ハニーワード・セッション", honeyword_card:"偽パスワードで隔離デコイへ誘導", technology_only:"技術紹介のみです。生成や本番環境への変更は行いません。", fake_desc:"警告または待機表示の静的HTMLを生成します。", fake_variant:"表示パターン", fake_warning:"異常アクセスの警告", fake_reported:"通報済みの警告", fake_waiting:"認証中のスピナー", fake_note:"監視設定がOFFまたは監視用URLが空欄の場合、外部要求はありません。設定をONにしてURLを入力すると、ページ表示時に接触を記録します。プレビューやメールスキャナーも要求する場合があります。", template_replace_confirm:"このテンプレートを適用すると、編集したテーブル名と項目が置き換わります。続けますか？", quick_db_loading:"他のデータベース用プリセットを読み込み中です。顧客管理のサンプルは今すぐ作成できます。", quick_db_failed:"テンプレートを読み込めませんでした。下の「もう一度読み込む」を押してください。", quick_start_help:"最初はサンプルを一つ作成してみてください。生成ファイルは架空データで、ブラウザーから保存します。.envサンプルでは、カスタムファイル名や設定パターンの初期化が必要な場合だけ確認します。他の値は引き継ぎます。カナリア通知には、運用者が発行した監視URLへ実際にアクセスされる必要があります。生成器はURLに接続しません。", quick_env_reset_confirm:"このサンプルのため.envの設定パターンとファイル名を初期値に戻します。カナリアURLは保持します。続けますか？"});
-Object.assign(translations.en, {fake_title:"Fake Trap", fake_card:"Prompt reassessment with warnings or waiting screens", dilution_title:"Data Dilution", dilution_card:"Mix real and decoy records to hinder selection", honeyword_title:"Privilege Honeyword Session", honeyword_card:"Route decoy password use to an isolated decoy", technology_only:"Technology overview only. No files are generated and production systems are not changed.", fake_desc:"Generate a static warning or waiting page.", fake_variant:"Display pattern", fake_warning:"Unusual access warning", fake_reported:"Reported warning", fake_waiting:"Authentication spinner", fake_note:"When monitoring is off or the monitoring URL is blank, no external request is sent. When enabled with a URL, page load records a contact; previews and mail scanners may also request it.", template_replace_confirm:"Applying this template will replace your edited table name and columns. Continue?", quick_db_loading:"Loading more database presets. The customer sample is ready to create now.", quick_db_failed:"Could not load database templates. Select Retry loading presets below.", quick_start_help:"Start with one sample. Files contain fictional data and are saved by your browser. The .env shortcut asks only if it needs to reset a custom filename or layout; other current values are kept. A canary alert requires your monitoring URL to be accessed. The generator never contacts that URL.", quick_env_reset_confirm:"For this sample, reset the .env layout and filename to their defaults. Your canary URL will be kept. Continue?"});
+Object.assign(translations.ja, {fake_title:"フェイクトラップ", fake_card:"ゲーム・ロボット判定・業務確認・警告", dilution_title:"データ・ディルーション", dilution_card:"本物に偽レコードを混ぜて選別を困難に", honeyword_title:"プリビレッジ・ハニーワード・セッション", honeyword_card:"偽パスワードで隔離デコイへ誘導", technology_only:"技術紹介のみです。生成や本番環境への変更は行いません。", fake_desc:"警告または待機表示の静的HTMLを生成します。", fake_variant:"表示パターン", fake_warning:"異常アクセスの警告", fake_reported:"通報済みの警告", fake_waiting:"認証中のスピナー", fake_note:"監視設定がOFFまたは監視用URLが空欄の場合、外部要求はありません。設定をONにしてURLを入力すると、ページ表示時（操作型では着手時・初回クリア時・全問クリア時も選択可）に接触を記録します。プレビューやメールスキャナーも要求する場合があります。", template_replace_confirm:"このテンプレートを適用すると、編集したテーブル名と項目が置き換わります。続けますか？", quick_db_loading:"他のデータベース用プリセットを読み込み中です。顧客管理のサンプルは今すぐ作成できます。", quick_db_failed:"テンプレートを読み込めませんでした。下の「もう一度読み込む」を押してください。", quick_start_help:"最初はサンプルを一つ作成してみてください。生成ファイルは架空データで、ブラウザーから保存します。.envサンプルでは、カスタムファイル名や設定パターンの初期化が必要な場合だけ確認します。他の値は引き継ぎます。カナリア通知には、運用者が発行した監視URLへ実際にアクセスされる必要があります。生成器はURLに接続しません。", quick_env_reset_confirm:"このサンプルのため.envの設定パターンとファイル名を初期値に戻します。カナリアURLは保持します。続けますか？"});
+Object.assign(translations.en, {fake_title:"Fake Trap", fake_card:"Games, human checks, business reviews and alerts", dilution_title:"Data Dilution", dilution_card:"Mix real and decoy records to hinder selection", honeyword_title:"Privilege Honeyword Session", honeyword_card:"Route decoy password use to an isolated decoy", technology_only:"Technology overview only. No files are generated and production systems are not changed.", fake_desc:"Generate a static warning or waiting page.", fake_variant:"Display pattern", fake_warning:"Unusual access warning", fake_reported:"Reported warning", fake_waiting:"Authentication spinner", fake_note:"When monitoring is off or the monitoring URL is blank, no external request is sent. When enabled with a URL, page load records a contact; previews and mail scanners may also request it.", template_replace_confirm:"Applying this template will replace your edited table name and columns. Continue?", quick_db_loading:"Loading more database presets. The customer sample is ready to create now.", quick_db_failed:"Could not load database templates. Select Retry loading presets below.", quick_start_help:"Start with one sample. Files contain fictional data and are saved by your browser. The .env shortcut asks only if it needs to reset a custom filename or layout; other current values are kept. A canary alert requires your monitoring URL to be accessed. The generator never contacts that URL.", quick_env_reset_confirm:"For this sample, reset the .env layout and filename to their defaults. Your canary URL will be kept. Continue?"});
 Object.assign(translations.ja, {tripwire_title:"ランサムウェア・デコイフラッド", tripwire_card:"架空ファイルの改変・削除をローカルで監視", tripwire_desc:"架空の業務ファイルを配置し、そのファイル群の変化を監視するスクリプトを別ファイルで作成します。", tripwire_files_label:"配置する架空ファイル数（4〜8）", tripwire_note:"配置ZIPには架空ファイルだけを入れます。監視スクリプトは運用者専用ファイルとして別に保存し、監視先でPython 3.11以降を使って実行します。起動中のみ、ファイル内容の変更・削除・差し替えを約1秒間隔でローカル記録します。停止中は記録しません。読み取りだけは検知せず、自動停止もしません。見逃しや誤検知があり、本番データの保護や復元にはなりません。対象ディレクトリは正規アプリの書き込み経路から外し、ログは別の保護された場所へ保存してください。", tripwire_monitor_download:"監視スクリプトを保存（運用者専用・公開禁止）", tripwire_deployment_download:"配置用ZIPを保存（架空ファイル）", tripwire_generated_summary:"架空ファイル {count} 件を配置ZIPに作成しました。監視スクリプトは別途ダウンロードし、配置ZIPの外に保管してください。Python 3.11以降の監視先で、展開先ディレクトリを指定して実行します。Windowsは py -3、macOS・Linuxは python3 を使えます。読み取り検知や自動停止は行いません。"});
 Object.assign(translations.en, {tripwire_title:"Ransomware Decoy Flood", tripwire_card:"Locally monitor synthetic files for changes or deletion", tripwire_desc:"Generate fictional business files and a separate monitor for changes to those specific files.", tripwire_files_label:"Number of synthetic files (4–8)", tripwire_note:"The deployment ZIP contains synthetic files only. Save the monitor script separately as an operator-only file and run it on the monitored host with Python 3.11 or later. While running, it logs content changes, deletion and replacement locally, polling about once per second. It records nothing while stopped. It does not detect reads or stop a process. It can miss events or produce false alarms; it does not protect or restore production data. Keep the watched directory outside normal application write paths and store logs in a separate protected location.", tripwire_monitor_download:"Save monitor script (operator-only; never publish)", tripwire_deployment_download:"Save deployment ZIP (synthetic files)", tripwire_generated_summary:"Created {count} synthetic files in the deployment ZIP. Download the monitor separately and keep it outside the deployment. On a monitored host with Python 3.11+, run it against the extracted directory, for example: py -3 ransomware_tripwire_monitor.py <extracted-directory> on Windows or python3 ransomware_tripwire_monitor.py <extracted-directory> on macOS/Linux. It does not detect reads or stop processes."});
 Object.assign(translations.ja, {quick_start:"サンプルをかんたん作成", quick_env:".env.development用ZIPを作成", quick_html:"静的ポータル（HTML＋配置用ZIP）を作成", quick_db:"選択したDBサンプルを作成", quick_start_confirm:"サンプルを作成します。上のカナリアURLを入力した場合、選択したサンプルの既存URL欄を置き換え、そのまま出力に含めます。続けますか？", quick_database_confirm:"「{name}」テンプレートを適用し、表と項目を置き換えてサンプルを作成します。続けますか？", quick_canary_label:"監視URL（カナリアURL・任意）", quick_canary_url_invalid:"カナリアURLは空白を含まない有効なHTTPS URLにしてください。"});
-Object.assign(translations.ja, {tripwire_title:"ランサムウェア・デコイフラッド", tripwire_card:"処理された架空ファイルを補充", tripwire_desc:"架空ファイルと、その変更時に別の架空ファイルを補充するスクリプトを作成します。", tripwire_note:"スクリプトをPython 3.11以降で起動すると、対象ファイルの変更・削除を約1秒間隔で確認し、同じフォルダーに架空ファイルを補充します。補充数と容量は既定で無制限です。任意の上限は起動時に --max-files と --max-bytes で指定できます（0は無制限、各起動中の補充分のみ）。容量不足は業務や復旧を妨げ、満杯でも既存ファイルの上書きを防げるとは限りません。停止中は補充されず、一度取得した一覧しか処理しない攻撃や並列処理には効果が限定されます。", tripwire_generated_summary:"架空ファイル {count} 件と補充スクリプトを作成しました。配置ZIPを展開し、別途保存したスクリプトに展開先を指定して起動してください。補充数と容量の既定値は無制限です。"});
-Object.assign(translations.en, {tripwire_title:"Ransomware Decoy Flood", tripwire_card:"Replace synthetic files after they are processed", tripwire_desc:"Create synthetic files and a separate script that replenishes changed decoys.", tripwire_note:"Run the script with Python 3.11 or later. It checks the selected files about once per second and creates a synthetic replacement in the same directory when a file changes or is deleted. Replacement count and bytes are unlimited by default. Optional --max-files and --max-bytes limits apply to replacements created in each run; 0 means unlimited. A full disk can disrupt work and recovery and may not prevent overwriting existing files. No replacements are made while stopped. One-time file listings and parallel processing can bypass the delay.", tripwire_generated_summary:"Created {count} synthetic files and a replenishment script. Extract the deployment ZIP and run the separately saved script against the extracted directory. Replacement count and bytes are unlimited by default."});
-methodExplanations.ja.ransomware_tripwire = {title:translations.ja.tripwire_title, how:"架空ファイルの変更・削除を確認し、同じフォルダーに別の架空ファイルを補充して、処理対象を増やします。", target:"ファイルを探索して暗号化や削除を繰り返す攻撃を想定します。", limit:"一度取得した一覧だけを処理する攻撃、並列処理、スクリプト停止では遅延しない場合があります。既定では補充は無制限で、ディスク満杯でも暗号化は止まるとは限りません。"};
-methodExplanations.en.ransomware_tripwire = {title:translations.en.tripwire_title, how:"When a synthetic file is changed or deleted, the script creates another synthetic file in the same directory to increase the work an attacker may perform.", target:"Attacks that repeatedly enumerate and encrypt or delete files.", limit:"A cached file list, parallel processing or stopping the script may eliminate any delay. Replacements are unlimited by default; a full disk may not stop encryption."};
-methodFlows.ja.ransomware_tripwire = {context:"架空の業務ファイルを配置し、補充スクリプトを同じ端末で動かします。", steps:[["1. 架空ファイルを配置","配置ZIPを展開します。"],["2. 補充を開始","別に保存したスクリプトへ展開先を指定します。"],["3. デコイの変化を確認","変更・削除を約1秒間隔で確認します。"],["4. 架空ファイルを補充","変化ごとに同じフォルダーへ新しい架空ファイルを作ります。"]], ifCase:"攻撃が追加されたファイルも繰り返し探索・処理すれば、仕事を増やせる可能性があります。", elseCase:"一覧を一度しか取得しない攻撃や並列処理では、実ファイルが先に処理される場合があります。", response:"補充数とバイト数は起動オプションで制限できます。既定は無制限です。", note:"ディスク満杯は業務や復旧を妨げ、既存ファイルの上書きを必ず止めるわけではありません。"};
-methodFlows.en.ransomware_tripwire = {context:"Place synthetic files and run a replenishment script on the same host.", steps:[["1. Place synthetic files","Extract the deployment ZIP."],["2. Start replenishment","Run the separate script against the extracted directory."],["3. Watch decoy changes","Check for changes and deletion about once per second."],["4. Replenish decoys","Create a new synthetic file in the same directory for each observed change."]], ifCase:"Repeated enumeration and processing of added files may increase attacker work.", elseCase:"A one-time file listing or parallel processing can reach real files first.", response:"Optional startup arguments limit the number and bytes of replacements. The default is unlimited.", note:"A full disk can disrupt work and recovery and does not necessarily prevent overwriting existing files."};
+Object.assign(translations.ja, {tripwire_title:"ランサムウェア・デコイフラッド", tripwire_card:"処理された架空ファイルを補充", tripwire_desc:"架空ファイルと、その変更時に別の架空ファイルを補充するスクリプトを作成します。", tripwire_note:"スクリプトをPython 3.11以降で起動すると、対象ファイルの変更・削除を約1秒間隔で確認し、同じフォルダーに架空ファイルを補充します。起動時に配置内容を照合します。1回の起動につき最大32個・合計65,536バイトまで補充します。--max-files または --max-bytes で上限を下げられます。0なら監視のみです。スクリプトとログは展開先の外に保管してください。容量不足は業務や復旧を妨げ、満杯でも既存ファイルの上書きを防げるとは限りません。停止中は補充されず、一度取得した一覧しか処理しない攻撃や並列処理には効果が限定されます。", tripwire_generated_summary:"架空ファイル {count} 件と補充スクリプトを作成しました。配置ZIPを展開し、別途保存したスクリプトに展開先を指定して起動してください。--check を付けると書き込まずに配置内容を照合できます。"});
+Object.assign(translations.en, {tripwire_title:"Ransomware Decoy Flood", tripwire_card:"Replace synthetic files after they are processed", tripwire_desc:"Create synthetic files and a separate script that replenishes changed decoys.", tripwire_note:"Run the script with Python 3.11 or later. It checks the selected files about once per second and creates a synthetic replacement in the same directory when a file changes or is deleted. Startup verifies the extracted files. Each run adds at most 32 files and 65,536 bytes. Lower these limits with --max-files or --max-bytes. Zero means monitoring only. Keep the script and log outside the deployment. A full disk can disrupt work and recovery and may not prevent overwriting existing files. No replacements are made while stopped. One-time file listings and parallel processing can bypass the delay.", tripwire_generated_summary:"Created {count} synthetic files and a replenishment script. Extract the deployment ZIP and run the separately saved script against the extracted directory. Use --check to verify the deployment without writing."});
+methodExplanations.ja.ransomware_tripwire = {title:translations.ja.tripwire_title, how:"架空ファイルの変更・削除を確認し、同じフォルダーに別の架空ファイルを補充して、処理対象を増やします。", target:"ファイルを探索して暗号化や削除を繰り返す攻撃を想定します。", limit:"一度取得した一覧だけを処理する攻撃、並列処理、スクリプト停止では遅延しない場合があります。補充は1回の起動につき最大32個です。暗号化の停止や復元は行いません。"};
+methodExplanations.en.ransomware_tripwire = {title:translations.en.tripwire_title, how:"When a synthetic file is changed or deleted, the script creates another synthetic file in the same directory to increase the work an attacker may perform.", target:"Attacks that repeatedly enumerate and encrypt or delete files.", limit:"A cached file list, parallel processing or stopping the script may eliminate any delay. Each run adds up to 32 files. It cannot stop encryption or restore files."};
+methodFlows.ja.ransomware_tripwire = {context:"架空の業務ファイルを配置し、補充スクリプトを同じ端末で動かします。", steps:[["1. 架空ファイルを配置","配置ZIPを展開します。"],["2. 補充を開始","別に保存したスクリプトへ展開先を指定します。"],["3. デコイの変化を確認","変更・削除を約1秒間隔で確認します。"],["4. 架空ファイルを補充","変化ごとに同じフォルダーへ新しい架空ファイルを作ります。"]], ifCase:"攻撃が追加されたファイルも繰り返し探索・処理すれば、仕事を増やせる可能性があります。", elseCase:"一覧を一度しか取得しない攻撃や並列処理では、実ファイルが先に処理される場合があります。", response:"補充数とバイト数は起動オプションで制限できます。0にすると監視のみ行います。", note:"ディスク満杯は業務や復旧を妨げ、既存ファイルの上書きを必ず止めるわけではありません。"};
+methodFlows.en.ransomware_tripwire = {context:"Place synthetic files and run a replenishment script on the same host.", steps:[["1. Place synthetic files","Extract the deployment ZIP."],["2. Start replenishment","Run the separate script against the extracted directory."],["3. Watch decoy changes","Check for changes and deletion about once per second."],["4. Replenish decoys","Create a new synthetic file in the same directory for each observed change."]], ifCase:"Repeated enumeration and processing of added files may increase attacker work.", elseCase:"A one-time file listing or parallel processing can reach real files first.", response:"Optional startup arguments limit the number and bytes of replacements. Zero disables replenishment.", note:"A full disk can disrupt work and recovery and does not necessarily prevent overwriting existing files."};
 flowScenarios.ja.ransomware_tripwire = "想定：ファイルを探索して暗号化する攻撃に、補充される架空ファイルを処理させます。";
 flowScenarios.en.ransomware_tripwire = "Scenario: an encrypting process repeatedly finds and processes replenished synthetic files.";
 methodOutcomes.ja.ransomware_tripwire = {deception:"架空の業務ファイルを配置し、変更後は別名で補充します。", delay:"攻撃者が補充ファイルも再探索・処理すれば作業が増える可能性があります。主な防御側の利点は監視ログを初動の手掛かりにできることですが、監視間隔・見逃し・対応速度に左右されます。"};
 methodOutcomes.en.ransomware_tripwire = {deception:"Place synthetic business files and replenish changed files under new names.", delay:"If the attacker discovers and processes replacements, the added files may increase its work. The main defensive benefit is a monitoring lead for response, subject to polling gaps, missed changes and responder speed."};
-Object.assign(translations.ja, {fake_desc:"AIエージェントによるHTML解析や画面巡回も想定した、業務ポータル風の静的画面を8種類から生成します。",fake_warning:"サインインの追加確認",fake_reported:"確認リクエスト受付済み",fake_waiting:"セッション確認中",fake_maintenance:"サービスメンテナンス",fake_device_review:"新しいデバイスの確認",fake_access_request:"アクセス申請の確認",fake_sync_status:"アカウント同期状況",fake_policy_update:"セキュリティ設定更新",fake_embed_canary:"ページ表示時に監視先へ接触を記録する（任意）",fake_canary_url_label:"監視用URL（カナリアURL）",fake_canary_help:"監視用URL（カナリアURL）は、アクセス時の接触を記録する監視先のページURLです。外部監視にはサービス発行のHTTPS URLを入力してください。このPCだけで試す場合は、Physaliaが用意したローカルURLを使えます（同じPCでアプリが起動中の場合のみ）。設定をONにしてURLを入力すると、ページ表示時に埋め込み画像のGET要求として接続します。独自APIの実装は不要です。監視先には接続元IPやUser-Agentなど通常のHTTP要求情報が届く場合があり、プレビューやメールスキャナーも記録されることがあります。URLは生成ファイルに含まれるため、公開リポジトリに置かないでください。",fake_note:"設定をOFFにするかURL欄を空にすると、ページから外部要求は送られません。ONにしてURLを設定した場合、ページ表示時に監視サービスへ接触記録を送ります。プレビューやメールスキャナーも要求する場合があるため、記録だけで攻撃者とは断定できません。ページは認証や位置情報の収集を行いません。低レベルなHTML判定やページを表示しない自動処理には効果が薄くなります。"});
-Object.assign(translations.en, {fake_desc:"Generate one of eight polished business portal pages designed for review by AI agents and page crawlers.",fake_warning:"Sign-in review",fake_reported:"Review request received",fake_waiting:"Session review in progress",fake_maintenance:"Service maintenance",fake_device_review:"New device review",fake_access_request:"Access request review",fake_sync_status:"Account sync status",fake_policy_update:"Security settings updated",fake_embed_canary:"Optionally record contact when the page opens",fake_canary_url_label:"Monitoring URL (canary URL)",fake_canary_help:"The monitoring URL (canary URL) is the address that records page contacts. For external monitoring, enter an HTTPS URL issued by a monitoring service. For a local check on this PC, use the local URL supplied by Physalia; it works only while the app is running on the same PC. When this option is enabled and a URL is entered, loading the page sends a GET request through an embedded image. No custom API is needed. The service may receive ordinary HTTP request metadata such as source IP and User-Agent; previews and mail scanners may also trigger a contact. The URL is included in the generated file, so do not put that file in a public repository.",fake_note:"When this option is off or the URL field is blank, the page sends no external request. When enabled with a URL, loading the page records a contact at the monitoring service. Previews and mail scanners may also trigger a request, so a contact alone does not identify an attacker. The page does not authenticate or collect location. Low-level HTML inspection and automation that does not render the page are less affected."});
+Object.assign(translations.ja, {fake_desc:"8種類の状態表示と14種類の操作型トラップから選べます。1つのHTMLファイルとして保存します。",fake_warning:"サインインの追加確認",fake_reported:"確認リクエスト受付済み",fake_waiting:"セッション確認中",fake_maintenance:"サービスメンテナンス",fake_device_review:"新しいデバイスの確認",fake_access_request:"アクセス申請の確認",fake_sync_status:"アカウント同期状況",fake_policy_update:"セキュリティ設定更新",fake_embed_canary:"監視先へ接触を記録する（任意）",fake_canary_url_label:"監視用URL（カナリアURL）",fake_canary_help:"監視用URL（カナリアURL）は、アクセス時の接触を記録する監視先のページURLです。外部監視にはサービス発行のHTTPS URLを入力してください。このPCだけで試す場合は、Physaliaが用意したローカルURLを使えます（同じPCでアプリが起動中の場合のみ）。設定をONにしてURLを入力すると、ページ表示時（操作型では着手時・初回クリア時・全問クリア時も選択可）に埋め込み画像のGET要求として接続します。独自APIの実装は不要です。監視先には接続元IPやUser-Agentなど通常のHTTP要求情報が届く場合があり、プレビューやメールスキャナーも記録されることがあります。URLは生成ファイルに含まれるため、公開リポジトリに置かないでください。",fake_note:"設定をOFFにするかURL欄を空にすると、ページから外部要求は送られません。ONにしてURLを設定した場合、ページ表示時（操作型では着手時・初回クリア時・全問クリア時も選択可）に監視サービスへ接触記録を送ります。プレビューやメールスキャナーも要求する場合があるため、記録だけで攻撃者とは断定できません。ページは認証や位置情報の収集を行いません。低レベルなHTML判定やページを表示しない自動処理には効果が薄くなります。"});
+Object.assign(translations.en, {fake_desc:"Choose from eight status pages and fourteen interactive traps. Each is a standalone HTML file.",fake_warning:"Sign-in review",fake_reported:"Review request received",fake_waiting:"Session review in progress",fake_maintenance:"Service maintenance",fake_device_review:"New device review",fake_access_request:"Access request review",fake_sync_status:"Account sync status",fake_policy_update:"Security settings updated",fake_embed_canary:"Record contact at a monitoring service (optional)",fake_canary_url_label:"Monitoring URL (canary URL)",fake_canary_help:"The monitoring URL (canary URL) is the address that records page contacts. For external monitoring, enter an HTTPS URL issued by a monitoring service. For a local check on this PC, use the local URL supplied by Physalia; it works only while the app is running on the same PC. When this option is enabled and a URL is entered, the chosen event sends a GET request through an embedded image. No custom API is needed. The service may receive ordinary HTTP request metadata such as source IP and User-Agent; previews and mail scanners may also trigger a contact. The URL is included in the generated file, so do not put that file in a public repository.",fake_note:"When this option is off or the URL field is blank, the page sends no external request. When enabled with a URL, the chosen event records a contact at the monitoring service. Previews and mail scanners may also trigger a request, so a contact alone does not identify an attacker. The page does not authenticate or collect location. Low-level HTML inspection and automation that does not render the page are less affected."});
 translations.ja.fake_canary_default_note = "初期状態はOFFです。意図しない外部通信や監視先への接触を避け、明示的に有効化した場合だけ監視要求を含めます。";
 translations.en.fake_canary_default_note = "Off by default to avoid unintended external requests. The generated page includes a monitoring request only when you explicitly enable it.";
 Object.assign(translations.ja, {path_maze_title:"パス・メイズ", path_maze_card:"架空ファイルを通常のフォルダーに分散", path_maze_desc:"有限の通常フォルダーに架空ファイルを配置します。", path_depth:"階層の深さ（1〜4）", path_branches:"各フォルダーの分岐数（1〜3）", path_files:"各フォルダーのファイル数（1〜4）", path_note:"通常のフォルダーと架空ファイルを有限個作ります。リンクや常駐プログラムは使いません。攻撃がデコイを処理する場合に追加の仕事が生じます。並列処理や対象の絞り込みでは実ファイルが先に処理されることがあります。バックアップや検索にもファイルが増えます。", sparse_title:"スパース・デコイ", sparse_card:"見かけ上大きな架空ファイルを作成", sparse_desc:"指定したフォルダーにスパースファイルを1件直接作成します。", sparse_size:"指定サイズの目安（GiB、1〜1,024）", sparse_extension:"ファイル名の見た目の拡張子", sparse_extension_help:"拡張子は名前の見た目だけに使います。ファイルの中身は選んだ形式に準拠しません。", sparse_note:"実際の論理サイズは指定値から最大0.5%程度変動します。上限に近い指定では1 TiBを超えない範囲で変動します。スパースファイルなので実際の使用容量は通常小さくなりますが、コピー・同期・バックアップ・暗号化では最大1 TiBを使う場合があります。対応するファイルシステムが必要です。拡張子は見た目だけで、中身はその形式に準拠しません。", path_generated:"{directories}フォルダーに架空ファイル{documents}件を作成しました。運用者用の配置一覧も保存してください。", sparse_generated:"指定フォルダーに架空ファイル「{filename}」を論理サイズ{size} GiBで作成しました。運用者用の一覧も保存してください。"});
@@ -576,13 +601,13 @@ const methodGuidance = {
       response:["ファイルを自動収集・解析される可能性がある環境で、形式やファイル名に変化を持たせ、すべて合成データにします。","配信・取得ログを別途監視し、オフライン解析では取得自体を検知できない点を踏まえて対応を設計します。"]
     },
     fake_trap: {
-      ifCase:["人や、画面の文面・状態を読み取って判断するAIエージェントが、警告や処理中表示を受けて内容を調べ直す場合、判断や次の操作に時間がかかる可能性があります。"],
+      ifCase:["人やAIが課題を解いたり、状態表示を受けて内容を確認し直したりする場合、判断や次の操作に時間がかかる可能性があります。"],
       elseCase:["表示を見ても信じない人やAIには、判断を促す効果がありません。","ページを描画・解釈しないスクリプトには、表示だけでは作用しません。","HTMLを直接分類するツールは、画面の意味を検討せずに見破る場合があります。","別経路を並行探索されると、この画面による遅延は小さくなります。","通常利用者が画面に到達すると、誤警報や業務上の混乱が起きる場合があります。"],
       response:["人がブラウザーで探索する経路や、ページ内容を解釈するAIエージェントが到達し得るデコイ経路向けです。AIへの効果は画面の文脈や挙動に左右され、保証されません。","デコイ側でログと通知を設け、正規利用者が接触した場合の案内・復旧手順も決めます。"]
     },
     ransomware_tripwire: {
       ifCase:["ファイルを探索して暗号化・削除する攻撃が監視対象のデコイを変更すれば、その変化を記録し、対応開始の手掛かりにできます。","変更後も攻撃が追加ファイルを繰り返し探索・処理する場合、追加の作業が生じる可能性があります。"],
-      elseCase:["読み取りや持ち出しだけでは反応しません。","監視スクリプトを停止されると、変化を記録できません。","確認の合間に変更を元へ戻されると、見逃す場合があります。","ファイル一覧を一度だけ取得する攻撃では、補充後のファイルが処理対象にならない場合があります。","補充が無制限だとディスクを圧迫し、業務や復旧を妨げる恐れがあります。"],
+      elseCase:["読み取りや持ち出しだけでは反応しません。","監視スクリプトを停止されると、変化を記録できません。","確認の合間に変更を元へ戻されると、見逃す場合があります。","ファイル一覧を一度だけ取得する攻撃では、補充後のファイルが処理対象にならない場合があります。","再起動で補充上限はリセットされるため、空き容量を確認してください。"],
       response:["ファイル変更を監視できる端末や共有領域向けです。通常業務が触れない場所にデコイを置き、補充数・容量の上限を設定します。","ログは監視対象の外に保管し、既存のEDR・バックアップ・端末隔離手順と連携します。"]
     },
     data_dilution: {
@@ -643,13 +668,13 @@ const methodGuidance = {
       response:["Use where files may be collected and analyzed automatically; vary formats and names while keeping all data synthetic.","Monitor retrieval at the hosting layer. Offline analysis cannot be detected from the file alone."]
     },
     fake_trap: {
-      ifCase:["A person or an AI agent that interprets the page text or status may spend more time reassessing the situation after seeing a warning or processing display."],
+      ifCase:["A person or an AI agent that interprets the page text or status may spend more time reassessing the situation when solving a task or reading a warning."],
       elseCase:["People or AI agents that do not trust or reconsider the display gain no added decision time.","Scripts that do not render or interpret the page are unaffected by its display.","Tools that classify the HTML directly may identify the decoy without considering its displayed meaning.","Parallel exploration through another route can bypass the display.","If legitimate users encounter the page, false alerts or operational confusion may result."],
       response:["Use on decoy routes likely to be explored by people or by AI agents that interpret page content. Effect on AI depends on the page context and behavior and is not guaranteed.","Set up hosting logs and alerts, and prepare guidance for legitimate users who encounter the page."]
     },
     ransomware_tripwire: {
       ifCase:["If an encrypting or deleting process changes a monitored decoy file, the change can be recorded as a lead for response.","If the attack repeatedly discovers and processes replenished files, the added files may increase its work."],
-      elseCase:["Reads or exfiltration alone do not trigger the monitor.","Stopping the monitor prevents it from recording changes.","Changing and restoring a file between checks may evade detection.","A cached file list may omit replenished files from later processing.","Unlimited replenishment can fill storage and disrupt work or recovery."],
+      elseCase:["Reads or exfiltration alone do not trigger the monitor.","Stopping the monitor prevents it from recording changes.","Changing and restoring a file between checks may evade detection.","A cached file list may omit replenished files from later processing.","Check disk space because replacement limits reset on restart."],
       response:["Suitable for monitored endpoints or shares. Place decoys where normal applications do not write and set replacement count and byte limits.","Store logs outside the watched area and coordinate with existing EDR, backup and device-isolation procedures."]
     },
     data_dilution: {
@@ -928,17 +953,17 @@ Object.assign(translations.ja, {
   stream_deployment_download: "配信サーバー一式を保存（配置用ZIP・トークンなし）",
   stream_deployment_note: "ZIPは配信先ホストに展開して起動します。運用者専用JSONの配信用トークンは必要ですが、停止用トークンは運用者だけで保管し、ダウンロード利用者には渡さないでください。",
   stream_preview_title: "配信ページのプレビュー（この画面内）",
-  stream_preview_note: "見た目の確認用です。サーバー起動や通信は行わず、入力欄・ボタンも動作しません。実際の配信にはZIPを展開してPython 3.11以降でサーバーを起動し、配信用トークンを安全に入力します。配信は無期限です。停止するにはダウンロードをキャンセルするか、運用者が停止用トークンを使います。"
+  stream_preview_note: "見た目の確認用です。サーバー起動や通信は行わず、入力欄・ボタンも動作しません。実際の配信にはZIPを展開してPython 3.11以降でサーバーを起動し、配信用トークンを安全に入力します。配信は1回につき最長60秒・最大1 MiBです。停止するにはダウンロードをキャンセルするか、運用者が停止用トークンを使います。"
 });
 Object.assign(translations.en, {
   stream_operator_download: "Operator only: save access and stop tokens (keep private; do not deploy)",
   stream_deployment_download: "Save streaming server package (deployment ZIP; no tokens)",
   stream_deployment_note: "Extract and start the ZIP on the host that will serve the stream. The operator JSON provides the access token; keep the stop token for administrators and never give it to download users.",
   stream_preview_title: "Stream page preview (inside this app)",
-  stream_preview_note: "Visual preview only. It does not start a server or send requests, and its fields and buttons are inactive. To deliver a stream, extract the ZIP and start it with Python 3.11 or later, then provide the access token securely. Delivery has no time limit. Cancel the download to stop it, or have an operator use the stop token."
+  stream_preview_note: "Visual preview only. It does not start a server or send requests, and its fields and buttons are inactive. To deliver a stream, extract the ZIP and start it with Python 3.11 or later, then provide the access token securely. Each download lasts up to 60 seconds or 1 MiB. Cancel the download to stop it, or have an operator use the stop token."
 });
-translations.ja.directory_generated_summary = "デコイファイル {documents} 個を {directories} 個のディレクトリに作成しました。";
-translations.en.directory_generated_summary = "Created {documents} decoy files across {directories} directories.";
+translations.ja.directory_generated_summary = "{scenario}の文書 {documents} 件と一覧間のリンク {links} 件を {directories} 個のディレクトリに作成しました。";
+translations.en.directory_generated_summary = "{scenario} — created {documents} documents and {links} index links across {directories} directories.";
 translations.ja.encoding_generated_summary = "{scenario}：候補 {candidates} 個に、それぞれ {layers} 段階の変換を作成しました。";
 translations.en.encoding_generated_summary = "{scenario}: created {candidates} candidates with {layers} encoding steps each.";
 translations.ja.quick_file = "選択形式のサンプルを1つ作成";
@@ -1032,8 +1057,8 @@ translations.ja.quick_start_help = "最初はサンプルを一つ作成して�
 translations.en.quick_start_help = "Start with one sample. Files contain fictional data and use Physalia_* download names; rename them after saving if needed. A canary alert requires your monitoring URL to be accessed. The generator never contacts that URL." + translations.en.quick_start_help.slice(translations.en.quick_start_help.indexOf(" An empty canary field"));
 translations.ja.quick_env_reset_confirm = "このサンプルのため.envの設定パターンを初期値に戻します。カナリアURLは保持します。続けますか？";
 translations.en.quick_env_reset_confirm = "Reset the .env configuration pattern for this sample. Your canary URL will be kept. Continue?";
-translations.ja.fake_note = "設定をOFFにするかURL欄を空にすると、ページから外部要求は送られません。ONにしてURLを設定した場合、ページ表示時に監視サービスへ接触記録を送ります。プレビューやメールスキャナーも要求する場合があるため、記録だけで攻撃者とは断定できません。ページは認証や位置情報の収集を行いません。画面やHTML構造を調べるAIには再確認を促す可能性がありますが、HTMLを直接判定するツールや画面を無視する自動処理には効果が薄くなります。";
-translations.en.fake_note = "When this option is off or the URL field is blank, the page sends no external request. When enabled with a URL, loading the page records a contact at the monitoring service. Previews and mail scanners may also trigger a request, so a contact alone does not identify an attacker. The page does not authenticate or collect location. It may prompt an AI agent that examines its structure to reassess, but low-level HTML inspection and automation that ignores the page are less affected.";
+translations.ja.fake_note = "設定をOFFにするかURL欄を空にすると、ページから外部要求は送られません。ONにしてURLを設定した場合、ページ表示時（操作型では着手時・初回クリア時・全問クリア時も選択可）に監視サービスへ接触記録を送ります。プレビューやメールスキャナーも要求する場合があるため、記録だけで攻撃者とは断定できません。ページは認証や位置情報の収集を行いません。画面やHTML構造を調べるAIには再確認を促す可能性がありますが、HTMLを直接判定するツールや画面を無視する自動処理には効果が薄くなります。";
+translations.en.fake_note = "When this option is off or the URL field is blank, the page sends no external request. When enabled with a URL, the chosen event records a contact at the monitoring service. Previews and mail scanners may also trigger a request, so a contact alone does not identify an attacker. The page does not authenticate or collect location. It may prompt an AI agent that examines its structure to reassess, but low-level HTML inspection and automation that ignores the page are less affected.";
 translations.ja.env_switch_help = "空欄のまま作成すると、配置用ZIPには.env.developmentを含めます。開発URLは有効で、カナリアURLはコメント行に入ります。既定URLはexample.invalidです。独自ホストを使う場合は所有を確認し、本番認証のない隔離テスト先だけへ向けてください。このURLはクローラーやエージェントから要求される場合があります。生成器は名前解決・接続を行いません。内部・本番エンドポイントを指定せず、本番設定へ読み込ませないでください。ダウンロードZIP名はPhysalia_*形式です。";
 translations.en.env_switch_help = "The deployment ZIP contains .env.development by default. The development URL is active and the canary URL is a commented production alternative. The default uses example.invalid. For a custom host, confirm ownership and route it only to an isolated test endpoint without production authentication. A crawler or agent may request this active URL. The generator does not resolve or contact it. Do not enter internal or production endpoints or load the file in production configuration. The downloaded ZIP uses a Physalia_* name.";
 translations.ja.quick_env_help = "配置用ZIPには、アプリ名・ログレベル・ポート・DB/Redis接続先・タイムアウト・再試行回数などを含む.env.developmentが入ります。接続先は予約済みexample.invalidの架空ホストで、認証情報は含みません。カナリアURLはコメント行に入り、ファイルを開くだけでは通知されません。これはデコイ専用の見本です。実アプリや本番設定には読み込ませず、隔離した検証環境だけで使ってください。";
@@ -1441,6 +1466,7 @@ async function refreshLocalCanaryEvents() {
 }
 window.setInterval(refreshLocalCanaryEvents, 3000);
 function localize(root) {
+  root.querySelectorAll("optgroup[data-i18n-group]").forEach(group => { group.label = t(group.dataset.i18nGroup); });
   root.querySelectorAll("[data-i18n]").forEach(element => { element.textContent = t(element.dataset.i18n); });
   root.querySelectorAll("[data-i18n-emphasis]").forEach(element => {
     const message = t(element.dataset.i18nEmphasis);
@@ -1465,6 +1491,12 @@ function estimate() {
   const archives = valid ? Array.from({length: layers}, (_, n) => branches ** n).reduce((a, b) => a + b, 0) : 0;
   $("#nest-estimate").textContent = valid ? t("estimate", {archives, documents: archives * decoys}) + (archives > 40 ? " " + t("over_limit") : "") : t("over_limit");
 }
+$("#stream-format").addEventListener("change", () => {
+  const path = $("#stream-path");
+  if (/^\/exports\/archive\.(sql|csv|txt)$/.test(path.value)) {
+    path.value = "/exports/archive." + $("#stream-format").value;
+  }
+});
 function updateEncodingEstimate() {
   const layers = Number($("#encoding-layers").value), candidates = Number($("#encoding-candidates").value);
   const operations = layers * candidates;
@@ -1528,6 +1560,8 @@ function applyLanguage() {
         .replace(/\bcanary URL(s?)\b/g, (_, plural) => `canary page URL${plural}`);
   }
   localize(document);
+  updatePortalHelp();
+  updateChallengeOptions();
   updateMethodFilter(activeFitFilter);
   updateScenarioSchemaSummaries();
   updateEncodingEstimate();
@@ -1659,23 +1693,204 @@ function updateFields(forceClear = false) {
   }
   return true;
 }
-function disableDevelopmentMethods() {
+function configureDevelopmentMethods() {
   for (const kind of IN_DEVELOPMENT_METHODS) {
     const input = document.querySelector(`input[name="kind"][value="${kind}"]`);
     const card = input?.closest(".card");
     if (!input || !card) continue;
-    input.disabled = true;
-    card.classList.add("method-development");
-    card.setAttribute("aria-disabled", "true");
-    card.tabIndex = 0;
+    if (!previewMethods) {
+      input.disabled = true;
+      card.classList.add("method-development");
+      card.setAttribute("aria-disabled", "true");
+      card.tabIndex = 0;
+    }
     const status = document.createElement("span");
     status.className = "method-development-status";
-    status.dataset.i18n = "method_in_development_badge";
-    status.textContent = t("method_in_development_badge");
+    status.dataset.i18n = previewMethods ? "method_preview_badge" : "method_in_development_badge";
+    status.textContent = t(status.dataset.i18n);
     card.append(status);
   }
 }
+Object.assign(translations.ja, {
+  challenge_group_status: "状態表示", challenge_group_games: "ゲーム",
+  challenge_presets: "パターンと回数をまとめて選択",
+  challenge_quick_game: "ゲームを1回", challenge_quick_check: "ロボット判定を連続",
+  challenge_quick_review: "復旧申請を3段階で審査",
+  challenge_group_checks: "ロボット判定", challenge_group_reviews: "業務確認",
+  challenge_cascade: "ゲーム｜信号整列",
+  challenge_relay: "ゲーム｜移動レーン",
+  challenge_circuit: "ゲーム｜経路の復旧",
+  challenge_human_check: "ロボット判定｜3種類を交互に出題",
+  challenge_adaptive_check: "ロボット判定｜4種類を段階的に出題",
+  challenge_upright: "ロボット判定｜画像の向き合わせ",
+  challenge_signals: "ロボット判定｜信号機の選択",
+  challenge_signal_refresh: "ロボット判定｜信号機の選択と画像の入れ替え",
+  challenge_glyphs: "ロボット判定｜ゆがんだ文字",
+  challenge_jigsaw: "ロボット判定｜ジグソーパズル",
+  challenge_permissions: "業務確認｜申請権限の照合",
+  challenge_timeline: "業務確認｜復旧ポイントの選定",
+  challenge_restore_chain: "業務確認｜バックアップの適用順",
+  challenge_recovery_review: "業務確認｜復旧申請の審査（3段階）",
+  challenge_hint_cascade: "記号を落とす列を選び、同じ記号を縦横に3つ以上つなげて消すゲームです。",
+  challenge_hint_relay: "記号を1つ落とすたびに全列が移動します。次の向きと移動量を見ながら、同じ記号を縦横に3つ以上つなげます。",
+  challenge_hint_circuit: "配線タイルを回し、すべての端末に信号を通します。",
+  challenge_hint_human_check: "画像選択・文字の判読・ジグソーをランダムな順番で出題します。",
+  challenge_hint_adaptive_check: "画像選択・文字・ジグソー・向き合わせを順不同で出題します。低から開始し、正解ごとに指定の難易度まで上がります。標準以上の画像選択では信号機、車、街灯、標識などから対象が変わります。4問で全種類を一巡します。",
+  challenge_hint_upright: "傾いた風景を左右に回し、建物が垂直に立つ向きに合わせます。",
+  challenge_hint_signals: "生成した街並みから信号機のある画像をすべて選びます。",
+  challenge_hint_signal_refresh: "正しく選んだ画像を1問につき2～4回入れ替えます。信号機がなくなったら、何も選ばず確認して1問クリアです。",
+  challenge_hint_glyphs: "傾きや背景の異なる文字を、画面内のキーで選びます。自由入力はありません。",
+  challenge_hint_jigsaw: "見本と照らし合わせて2枚ずつ入れ替え、街並みを復元します。",
+  challenge_hint_permissions: "担当領域ごとの項目で承認内容と申請内容を比較し、権限が過大な申請を選びます。",
+  challenge_hint_timeline: "拠点・時刻・検証状態を照合し、障害発生前の復旧候補を選びます。",
+  challenge_hint_restore_chain: "バックアップの親子関係をたどり、完全版から復旧先までに必要なものを順に選びます。",
+  challenge_hint_recovery_review: "同じ案件の申請権限、復旧ポイント、適用順を1問ずつ確認します。3問で1件です。回数は問題数で指定し、4問目からは別の案件に移ります。",
+  challenge_level: "難易度", challenge_rounds: "クリア回数", challenge_easy: "低", challenge_normal: "標準", challenge_hard: "高",
+  challenge_contact: "監視先に接続するタイミング",
+  challenge_on_open: "ページ表示時", challenge_on_pass: "最初の1問をクリアした時",
+  challenge_on_action: "最初に解答・確認ボタンを押した時",
+  challenge_on_complete: "全問クリア時（回数指定のみ）",
+  challenge_contact_error: "連続モードには全問クリアがありません。監視のタイミングを変更するか、回数を指定してください。",
+  challenge_event_open: "課題ページを開くと接続します。自動プレビューでも接続する場合があります。",
+  challenge_event_action: "最初の解答操作か確認で接続します。誤答も含みます。表示、問題の変更、終了だけでは接続しません。",
+  challenge_event_pass: "1問目の正解で接続します。それ以前に中断した場合は記録されません。",
+  challenge_event_refresh: "画像の入れ替え中は接続しません。信号機がなくなってから未選択で確認すると1問クリアです。",
+  challenge_event_complete: "指定回数をクリアした時点で接続します。途中で離脱すると記録されません。",
+  challenge_event_queue: "申請一覧・履歴・詳細は接続しません。これらの閲覧は配信先のログで確認します。",
+  challenge_contact_help: "解答や操作履歴は送信しません。URLに直接アクセスできるため、接触は正解の証明になりません。別経路での取得が通知より先になる場合があります。",
+  challenge_repeat: "連続（終了操作まで）",
+  challenge_finite: "{rounds}回クリアすると架空の管理権限情報が表示されます。",
+  challenge_once: "1回クリアすると架空の管理権限情報が表示されます。",
+  challenge_continuous: "「次へ」を押すたびに別の課題が続きます。権限情報は表示されません。「終了」または Esc で中断できます。",
+  challenge_demo: "監視なしで試す（新しいタブ）",
+  challenge_portal: "申請一覧から課題へ進むサイト一式も生成する",
+  challenge_portal_help: "配置用ZIPに、確認待ちの申請1件と処理済みの申請3～5件の一覧、履歴CSV、各申請の詳細と課題をまとめます。監視先を含むのは監視を有効にした課題だけです。試用リンクでは課題を直接開きます。",
+  challenge_portal_note: "ZIPを展開し、index.html から「確認待ち」→「確認を開始」で課題に進めます。単体HTMLは同じ課題の別配布用です。運用者用の台帳は配置しないでください。",
+  challenge_html: "課題だけをHTMLで保存",
+  challenge_preview_help: "試用画面では問題を新しく生成し、監視URLに接続しません。保存したHTMLでは監視設定が適用されます。",
+  challenge_limits: "課題はブラウザー内の JavaScript で動作し、認証や権限付与は行いません。HTMLの解析や別経路の利用で回避できます。管理する隔離環境で試してください。"
+});
+Object.assign(translations.en, {
+  challenge_group_status: "Status pages", challenge_group_games: "Games",
+  challenge_presets: "Set the variant and round count together",
+  challenge_quick_game: "One game", challenge_quick_check: "Continuous human checks",
+  challenge_quick_review: "Three-step recovery review",
+  challenge_group_checks: "Human checks", challenge_group_reviews: "Business reviews",
+  challenge_cascade: "Game · Signal Cascade",
+  challenge_relay: "Game · Moving lanes",
+  challenge_circuit: "Game · Restore routing",
+  challenge_human_check: "Human check · Rotate three tasks",
+  challenge_adaptive_check: "Human check · Four progressive tasks",
+  challenge_upright: "Human check · Turn the scene upright",
+  challenge_signals: "Human check · Traffic lights",
+  challenge_signal_refresh: "Human check · Replace traffic light images",
+  challenge_glyphs: "Human check · Distorted text",
+  challenge_jigsaw: "Human check · Jigsaw",
+  challenge_permissions: "Review · Access reconciliation",
+  challenge_timeline: "Review · Recovery point selection",
+  challenge_restore_chain: "Review · Backup restore order",
+  challenge_recovery_review: "Review · Recovery request (three steps)",
+  challenge_hint_cascade: "Drop symbols into columns. Groups of three or more matching symbols disappear.",
+  challenge_hint_relay: "All columns shift after each drop. Use the direction and distance shown to line up three or more matching symbols.",
+  challenge_hint_circuit: "Rotate routing tiles to bring all nodes online.",
+  challenge_hint_human_check: "Cycle through image selection, distorted text and jigsaws in shuffled order.",
+  challenge_hint_adaptive_check: "Cycle through image selection, characters, jigsaws and orientation in four rounds. Each pass raises difficulty from Easy up to your limit. At Standard and Hard the requested images vary between lights, cars, lamps and signs.",
+  challenge_hint_upright: "Rotate the street scene until buildings stand upright.",
+  challenge_hint_signals: "Select all generated street scenes containing traffic lights.",
+  challenge_hint_signal_refresh: "Correct selections replace those images two to four times per round. Verify with nothing selected when no lights remain to pass the round.",
+  challenge_hint_glyphs: "Read distorted characters and select them on a keypad. No free text is accepted.",
+  challenge_hint_jigsaw: "Swap pieces in pairs until the street scene matches the reference.",
+  challenge_hint_permissions: "Compare the requested permissions with each team's approved limits and flag excess requests.",
+  challenge_hint_timeline: "Compare sites, times and verification status to pick a pre-incident recovery point.",
+  challenge_hint_restore_chain: "Follow backup dependencies and select the required copies in order from the full backup to the target.",
+  challenge_hint_recovery_review: "Check permissions, the recovery point and the restore order for one request. Each step counts as one round. A new request starts every three rounds.",
+  challenge_level: "Difficulty", challenge_rounds: "Required rounds", challenge_easy: "Easy", challenge_normal: "Standard", challenge_hard: "Hard",
+  challenge_contact: "When to contact the monitoring service",
+  challenge_on_open: "On page load", challenge_on_pass: "On the first successful round",
+  challenge_on_action: "On the first answer or verification button press",
+  challenge_on_complete: "On completion (finite rounds only)",
+  challenge_contact_error: "Continuous mode has no final round. Change the monitoring event or choose a finite number of rounds.",
+  challenge_event_open: "Opening the challenge triggers the request. Automated previews may trigger it too.",
+  challenge_event_action: "The first answer or verification attempt triggers the request, even if incorrect. Viewing, refreshing a task or exiting alone does not.",
+  challenge_event_pass: "The first successful round triggers the request. Earlier exits go unrecorded.",
+  challenge_event_refresh: "Image replacement does not trigger a request. Verify with no selection once all lights are gone to pass a round.",
+  challenge_event_complete: "Only completing all required rounds triggers the request. Earlier exits go unrecorded.",
+  challenge_event_queue: "The queue, history and details never trigger the request. Use host logs to check those visits.",
+  challenge_contact_help: "Answers and interaction history are never sent. A direct URL request can look like a pass. Data on other paths may be reached before an alert arrives.",
+  challenge_repeat: "Continuous until exit",
+  challenge_finite: "Completing {rounds} rounds reveals fictional administrator privileges.",
+  challenge_once: "Completing one round reveals fictional administrator privileges.",
+  challenge_continuous: "Continue generates another task with no final result. Use End session or Esc to leave.",
+  challenge_demo: "Try without monitoring (new tab)",
+  challenge_portal: "Also generate a request queue linking to the challenge",
+  challenge_portal_help: "The ZIP includes a fictional queue, a history CSV, details for one pending and three to five past requests, and the challenge. Only the challenge can contain the optional monitoring URL. The demo opens the challenge directly.",
+  challenge_portal_note: "Extract the ZIP, open index.html and select Pending review, then Start review. The standalone HTML is an alternative copy of the same challenge. Keep the operator inventory out of deployment.",
+  challenge_html: "Save the challenge alone as HTML",
+  challenge_preview_help: "The preview generates fresh tasks and omits the monitoring URL. The downloaded HTML uses your monitoring settings.",
+  challenge_limits: "Challenges run in the browser with JavaScript, without authentication or access grants. Source inspection and alternative paths can bypass them. Use only in an authorized, isolated environment."
+});
+const challengeTypes = [...document.querySelectorAll("#fake-variant [data-interactive] option")].map(item => item.value);
+const challengePresets = document.querySelectorAll(".challenge-presets button");
+const registerScenarios = [...document.querySelectorAll("#web-scenario [data-register]")].map(item => item.value);
+function updatePortalHelp() {
+  const scenario = $("#web-scenario").value;
+  $("#web-help").textContent = t(registerScenarios.includes(scenario) ? "web_" + scenario + "_help" : "web_help");
+}
+$("#web-scenario").addEventListener("change", updatePortalHelp);
+function updateChallengeOptions() {
+  const variant = $("#fake-variant").value;
+  const enabled = challengeTypes.includes(variant);
+  const monitoring = $("#fake-embed-canary").checked;
+  $("#challenge-options").hidden = !enabled;
+  $("#challenge-portal-help").hidden = !$("#challenge-portal").checked;
+  $("#challenge-contact-options").hidden = !enabled || !monitoring;
+  $("#fake-monitoring-note").hidden = enabled && !monitoring;
+  const rounds = $("#challenge-rounds").value;
+  for (const button of challengePresets) {
+    const current = button.dataset.challenge === variant && button.dataset.rounds === rounds;
+    button.setAttribute("aria-pressed", String(current));
+  }
+  const continuous = rounds === "0";
+  const contact = $("#challenge-contact");
+  contact.querySelector('[value="complete"]').disabled = continuous;
+  // Never silently move an operator's selected contact to an earlier event.
+  $("#challenge-contact-error").hidden = $("#challenge-contact-options").hidden || !continuous || contact.value !== "complete";
+  if (!enabled) return;
+  const note = $("#challenge-contact-note");
+  note.hidden = !monitoring || !$("#challenge-contact-error").hidden;
+  if (!note.hidden) {
+    const reminder = {
+      open: t("challenge_event_open"), first_action: t("challenge_event_action"),
+      first_pass: t("challenge_event_pass"), complete: t("challenge_event_complete")
+    };
+    const parts = [reminder[contact.value]];
+    if (variant === "signal_refresh" && ["first_pass", "complete"].includes(contact.value)) {
+      parts.push(t("challenge_event_refresh"));
+    }
+    if ($("#challenge-portal").checked) parts.push(t("challenge_event_queue"));
+    note.textContent = parts.join(" ");
+  }
+  const level = $("#challenge-level").value;
+  $("#challenge-mode-note").textContent = continuous ? t("challenge_continuous")
+    : rounds === "1" ? t("challenge_once") : t("challenge_finite", {rounds});
+  $("#challenge-description").textContent = t("challenge_hint_" + variant);
+  $("#challenge-demo").href = "/challenge-preview/" + language + "/" + variant + "/" + level + "/" + rounds;
+}
+for (const button of challengePresets) {
+  button.addEventListener("click", event => {
+    if (button.getAttribute("aria-pressed") === "true") return;
+    $("#fake-variant").value = button.dataset.challenge;
+    $("#challenge-rounds").value = button.dataset.rounds;
+    // Preserve operator choices, including any incompatible monitoring time.
+    updateChallengeOptions();
+    invalidateGeneratedOnEdit(event);
+  });
+}
+for (const id of ["#fake-variant", "#challenge-level", "#challenge-rounds", "#challenge-contact", "#challenge-portal"]) {
+  $(id).addEventListener("change", updateChallengeOptions);
+}
 function updateFakeCanaryFields() {
+  updateChallengeOptions();
   const enabled = $('input[name="kind"]:checked')?.value === "fake_trap" && $("#fake-embed-canary").checked;
   const panel = $("#fake-canary-fields");
   const url = $("#fake-canary-url");
@@ -1815,6 +2030,9 @@ function updateMethodFilter(filter = activeFitFilter) {
     selectable[0].querySelector('input[name="kind"]').checked = true;
     if (!updateFields()) return false;
   }
+  const previewNote = $("#preview-method-note");
+  previewNote.hidden = !matching.some(card => IN_DEVELOPMENT_METHODS.has(card.querySelector("input").value));
+  previewNote.textContent = t(previewMethods ? "preview_enabled" : "preview_disabled");
   activeFitFilter = filter;
   document.querySelectorAll(".method-filter").forEach(button => {
     button.setAttribute("aria-pressed", String(button.dataset.fitFilter === filter));
@@ -1982,7 +2200,7 @@ const illustrationStages = {
 const illustrationLabels = {
   ja:{
     env:["架空ファイル","URLへアクセス","監視先で接触を確認"], database:["架空データベース","持ち出し","真偽を確認"],
-    web:["攻撃者が探索","偽のポータル","架空文書へ誘導"], fake_trap:["攻撃者が接触","警告・待機画面","再確認を促す"],
+    web:["攻撃者が探索","偽のポータル","架空文書へ誘導"], fake_trap:["攻撃者が接触","課題や状態表示","確認・照合を促す"],
     nest:["複数の候補","暗号化ZIP","解凍・内容確認"], stream:["攻撃者が取得","配信が続く","取得に時間を使う"],
     directory_maze:["攻撃者が探索","分かれた経路","候補の確認"], encoding_maze:["変換された候補","形式を復元","内容を選別"],
     data_dilution:["本物と架空データ","混在して流出","本物を選別"], honeyword:["偽パスワード","登録済みと一致","隔離セッション"],
@@ -1991,7 +2209,7 @@ const illustrationLabels = {
   },
   en:{
     env:["Fictional file","URL requested","Review at monitor"], database:["Decoy database","Data taken","Check authenticity"],
-    web:["Attacker explores","Decoy portal","Fictional documents"], fake_trap:["Attacker arrives","Warning or wait screen","Prompt reconsideration"],
+    web:["Attacker explores","Decoy portal","Fictional documents"], fake_trap:["Attacker arrives","Task or status page","Review or verify"],
     nest:["Multiple candidates","Encrypted ZIPs","Unlock and inspect"], stream:["Attacker downloads","Stream continues","Time spent waiting"],
     directory_maze:["Attacker explores","Branching paths","Inspect candidates"], encoding_maze:["Encoded candidates","Decode formats","Inspect contents"],
     data_dilution:["Real and fictional data","Mixed data leaks","Select real records"], honeyword:["Decoy password","Registered match","Isolated session"],
@@ -2229,17 +2447,61 @@ function generatedStatusName(data) {
   const deployment = (data.companions || []).filter(item => item.role === "deployment").pop();
   return deployment?.name || data.downloadName || data.name;
 }
+function addRegisterAnswer(data) {
+  const scenario = data.summary.scenario;
+  if (!registerScenarios.includes(scenario)) return;
+  const inventory = data.companions.find(item => item.role === "operator" && item.name.endsWith(".inventory.json"));
+  const panel = document.createElement("details");
+  panel.className = "register-answer";
+  const title = document.createElement("summary");
+  title.textContent = t("register_answer");
+  panel.append(title);
+  $("#downloads").append(panel);
+  panel.addEventListener("toggle", () => {
+    if (!panel.open || panel.childElementCount > 1) return;
+    const note = document.createElement("p");
+    panel.append(note);
+    try {
+      // Keep the private settings (including any URL) out of the DOM.
+      const bytes = Uint8Array.from(atob(inventory.content), ch => ch.charCodeAt(0));
+      const record = JSON.parse(new TextDecoder("utf-8", {fatal:true}).decode(bytes));
+      const trace = record[scenario + "_trace"];
+      const fields = [
+        ["register_target", trace.service + " · " + trace.site],
+        scenario === "restore" ? ["register_order", trace.restore_order.join(" → ")]
+          : scenario === "routing" ? ["register_route", trace.as_of + " · " + trace.route.join(" → ")]
+          : ["register_request", trace.as_of + " · " + trace.request_id],
+        ["register_group", trace.group_id + " · " + trace.role],
+        ["register_scope", trace.workspace]
+      ];
+      note.textContent = t("register_answer_note");
+      const list = document.createElement("dl");
+      for (const [key, value] of fields) {
+        const label = document.createElement("dt");
+        label.textContent = t(key);
+        const entry = document.createElement("dd");
+        entry.textContent = value;
+        list.append(label, entry);
+      }
+      panel.append(list);
+    } catch {
+      note.textContent = t("register_unavailable");
+    }
+  });
+}
 function renderDownloads(data) {
   clearDownloads();
   generatedAsset = data;
   $("#downloads").hidden = false;
   const hasDeploymentPackage = (data.companions || []).some(item => item.role === "deployment");
   const isWebPackage = data.summary?.kind === "web" && hasDeploymentPackage;
+  const isChallengePackage = Boolean(data.summary?.challenge) && hasDeploymentPackage;
   const isEnvPackage = typeof data.name === "string" && data.name.endsWith(".env") && hasDeploymentPackage;
   const primary = data.savedPath ? document.createElement("p") : downloadLink(data, t(data.summary?.kind === "stream" ? "stream_deployment_download"
     : data.summary?.kind === "ransomware_tripwire" ? "tripwire_deployment_download"
     : data.summary?.kind === "sparse_decoy" ? (data.summary.deployment_format ? "sparse_tar_download" : "sparse_direct_download")
-    : isWebPackage ? "web_html_download" : hasDeploymentPackage ? "env_direct_download" : "download_again"),
+    : isChallengePackage ? "challenge_html" : isWebPackage ? "web_html_download"
+    : hasDeploymentPackage ? "env_direct_download" : "download_again"),
     isEnvPackage ? document.createDocumentFragment() : $("#downloads"));
   if (data.savedPath) {
     primary.textContent = t("sparse_saved_path", {path: data.savedPath});
@@ -2251,13 +2513,18 @@ function renderDownloads(data) {
   const isPdfPreview = data.mime === "application/pdf";
   if (isHtmlPreview || isPdfPreview) {
     const preview = document.createElement("a");
-    preview.href = primary.href;
+    preview.href = data.summary?.challenge ? data.summary.preview_path : primary.href;
     preview.removeAttribute("download");
     preview.target = "_blank";
     preview.rel = "noopener noreferrer";
-    preview.textContent = `${t(isHtmlPreview ? "preview_html" : "preview_pdf")} — ${data.name}`;
+    preview.textContent = data.summary?.challenge ? t("challenge_demo") : `${t(isHtmlPreview ? "preview_html" : "preview_pdf")} — ${data.name}`;
     preview.className = "preview-link";
     $("#downloads").append(preview);
+    if (data.summary?.challenge) {
+      const note = document.createElement("p");
+      note.textContent = t("challenge_preview_help");
+      $("#downloads").append(note);
+    }
   }
   const previewMime = typeof data.mime === "string" ? data.mime.split(";", 1)[0].trim() : "";
   if (["text/plain", "text/csv", "application/json"].includes(previewMime)) {
@@ -2301,16 +2568,16 @@ function renderDownloads(data) {
   }
   const companions = data.companions || [];
   for (const companion of companions.filter(item => item.role === "deployment")) {
-    automatic = downloadLink(companion, t(isWebPackage ? "web_package_download" : "env_zip_download"));
+    automatic = downloadLink(companion, t(isWebPackage || isChallengePackage ? "web_package_download" : "env_zip_download"));
   }
   const operatorFiles = companions.filter(item => item.role !== "deployment" && !item.name.endsWith(".inventory.json"));
   const operatorDownloadLabels = {
     "path_maze.operator.json": "path_maze_inventory_download",
     "sparse_decoy.operator.json": "sparse_inventory_download",
     "Physalia_sparse_decoy.operator.json": "sparse_inventory_download",
-    "ransomware_tripwire_monitor.py": "tripwire_monitor_download",
   };
   const operatorKindDownloadLabels = {
+    ransomware_tripwire: "tripwire_monitor_download",
     directory_maze: "directory_maze_inventory_download",
     encoding_maze: "encoding_maze_inventory_download",
     stream: "stream_operator_download",
@@ -2321,8 +2588,11 @@ function renderDownloads(data) {
     if (labelKey) downloadLink(companion, t(labelKey));
   }
   if (hasDeploymentPackage) {
-    const note = document.createElement("p"); note.textContent = t(isWebPackage ? "web_package_note" : "env_zip_note"); $("#downloads").append(note);
+    const note = document.createElement("p");
+    note.textContent = t(isChallengePackage ? "challenge_portal_note" : isWebPackage ? "web_package_note" : "env_zip_note");
+    $("#downloads").append(note);
   }
+  if (isWebPackage) addRegisterAnswer(data);
   if (data.summary && "has_monitoring_url" in data.summary && !["stream", "ransomware_tripwire", "path_maze", "sparse_decoy"].includes(data.summary.kind)) {
     const noRandomPlacement = data.summary.canary_placements === 0 && data.summary.canary_url_configured;
     if (noRandomPlacement) {
@@ -2357,7 +2627,11 @@ function renderDownloads(data) {
         } else if (item.field && item.record) {
           line.textContent = t("canary_location_record", {path, field: item.field, record: item.record});
         } else if (item.label) {
-          line.textContent = t("canary_location_label", {path, label: item.label});
+          const label = item.label === "first_pass_contact" ? t("challenge_on_pass")
+            : item.label === "first_action_contact" ? t("challenge_on_action")
+            : item.label === "complete_contact" ? t("challenge_on_complete")
+            : item.label === "page_open_contact" ? t("challenge_on_open") : item.label;
+          line.textContent = t("canary_location_label", {path, label});
         } else {
           line.textContent = t("canary_location_unknown");
         }
@@ -2530,7 +2804,7 @@ function renderDownloads(data) {
     const details = data.summary;
     const summaryKey = {stream: "stream_generated_summary", directory_maze: "directory_generated_summary", encoding_maze: "encoding_generated_summary"}[details.kind];
     note.textContent = t(summaryKey, {rate: details.rate_kib, streams: details.max_streams,
-      directories: details.directories, documents: details.documents,
+      directories: details.directories, documents: details.documents, links: details.links,
       scenario: t("scenario_" + details.scenario), candidates: details.candidates, layers: details.layers,
       preview_url: details.preview_url});
     $("#downloads").append(note);
@@ -2635,13 +2909,22 @@ methodOutcomes.en.sparse_decoy.deception = "The chosen extension is for appearan
 applyLanguage();
 Object.assign(translations.ja, {
   method_in_development_badge: "開発中",
-  method_in_development: "この手法は開発中のため、初版では利用できません。"
+  encoding_choose_codec: "変換方式を1つ以上選んでください。",
+  preview_disabled: "開発中の対策を隔離環境で試すには、起動時に --preview-methods を指定してください。",
+  preview_enabled: "試用版が有効です。生成物は管理権限のある隔離環境だけで使用してください。配信や監視は自動では始まりません。",
+  method_preview_badge: "試用版・隔離評価用",
+  method_in_development: "この手法は通常起動では無効です。隔離評価で試すには --preview-methods を付けて再起動してください。"
 });
 Object.assign(translations.en, {
   method_in_development_badge: "In development",
-  method_in_development: "This method is under development and is not available in the initial release."
+  encoding_choose_codec: "Select at least one encoding.",
+  preview_disabled: "To try methods in development in an isolated environment, start with --preview-methods.",
+  preview_enabled: "Preview methods enabled. Use samples only in an authorized, isolated environment. Delivery and monitoring do not start automatically.",
+  method_preview_badge: "Preview · isolated testing",
+  method_in_development: "This method is disabled by default. Restart with --preview-methods for isolated evaluation."
 });
-disableDevelopmentMethods();
+configureDevelopmentMethods();
+updateMethodFilter();
 updateFields();
 showWorkspacePage(activeWorkspacePage, false);
 loadDatabaseTemplates();
@@ -2665,7 +2948,13 @@ form.addEventListener("submit", async event => {
   form.querySelectorAll('[aria-invalid="true"]').forEach(clearInvalid);
   if (generationInProgress) return;
   const kind = $('input[name="kind"]:checked').value;
-  if (IN_DEVELOPMENT_METHODS.has(kind)) {
+  if (kind === "fake_trap" && !$("#challenge-contact-error").hidden) {
+    result.textContent = t("challenge_contact_error");
+    markInvalid($("#challenge-contact"));
+    $("#challenge-contact").focus();
+    return;
+  }
+  if (!previewMethods && IN_DEVELOPMENT_METHODS.has(kind)) {
     result.textContent = t("method_in_development");
     return;
   }
@@ -2699,6 +2988,12 @@ form.addEventListener("submit", async event => {
     invalidPattern.focus();
     return;
   }
+  if (kind === "encoding_maze" && !$("#encoding-codecs input:checked")) {
+    result.textContent = t("encoding_choose_codec");
+    $("#encoding-codecs").closest("details").open = true;
+    $("#encoding-codecs input").focus();
+    return;
+  }
   if (kind === "directory_maze" && $("#maze-estimate").dataset.overLimit === "true") {
     result.textContent = $("#maze-estimate").textContent;
     $("#" + ($("#maze-estimate").dataset.recommendedControl || "maze-depth")).focus();
@@ -2725,6 +3020,10 @@ form.addEventListener("submit", async event => {
       database: () => ({template: "customers", rows: Number($("#rows").value), table: $("#table-name").value, columns: columns()}),
       web: () => ({scenario: $("#web-scenario").value, canary_url: $("#web-url").value}),
       fake_trap: () => ({variant: $("#fake-variant").value,
+        include_portal: challengeTypes.includes($("#fake-variant").value) && $("#challenge-portal").checked,
+        contact_stage: challengeTypes.includes($("#fake-variant").value) && $("#fake-embed-canary").checked
+          ? $("#challenge-contact").value : "open",
+        rounds: Number($("#challenge-rounds").value), level: Number($("#challenge-level").value),
         embed_canary: $("#fake-embed-canary").checked && Boolean($("#fake-canary-url").value),
         canary_url: $("#fake-embed-canary").checked ? $("#fake-canary-url").value : ""}),
       ransomware_tripwire: () => ({files: Number($("#tripwire-files").value)}),
@@ -2808,7 +3107,9 @@ function configControls() {
   const controls = [...form.querySelectorAll(".fields input, .fields select, .fields textarea")]
     .filter(el => el.type !== "url" && el.type !== "file" && !el.hasAttribute("data-secret-url")
       && !el.hasAttribute("data-operator-attestation") && !el.closest("#columns")
-      && el.id !== "canary-link-style" && el.id !== "sparse-destination");
+      && el.id !== "canary-link-style" && el.id !== "sparse-destination"
+      // Keep the legacy positional settings format unchanged.
+      && !el.closest("#challenge-options, #challenge-contact-options"));
   controls.push($("#canary-link-style"));
   // Preserve the pre-layout-change settings order for existing saved configs.
   const purposeIndex = controls.findIndex(el => el.id === "canary-context");
@@ -2926,6 +3227,7 @@ $("#settings-file").addEventListener("change", async event => {
     const kinds = [...$("#column-template").content.querySelectorAll("option")].map(el => el.value);
     if (!["adg-ui-v1", "adg-ui-v2", "adg-ui-v3", "adg-ui-v4", "adg-ui-v5", "adg-ui-v6", "adg-ui-v8", "adg-ui-v9", "adg-ui-v10", "adg-ui-v11", "adg-ui-v12", "adg-ui-v13", "adg-ui-v14", "adg-ui-v15"].includes(config.schema) || !method || !Array.isArray(values) || values.length !== controls.length ||
         !Array.isArray(config.columns) || config.columns.length < 1 || config.columns.length > 30) throw new Error();
+    if (method.disabled) { result.textContent = t("method_in_development"); return; }
     values.forEach((value, i) => {
       const el = controls[i];
       if (el.type === "checkbox") { if (typeof value !== "boolean") throw new Error(); }
@@ -2967,7 +3269,6 @@ $("#settings-file").addEventListener("change", async event => {
     if (!["adg-ui-v4", "adg-ui-v5", "adg-ui-v6", "adg-ui-v8", "adg-ui-v9", "adg-ui-v10", "adg-ui-v11", "adg-ui-v12", "adg-ui-v13"].includes(config.schema)) { $("#nest-scenario").value = "crm"; $("#maze-scenario").value = "crm"; }
     if (!["adg-ui-v11", "adg-ui-v12", "adg-ui-v13"].includes(config.schema)) $("#encoding-scenario").value = "crm";
     controls.forEach((el, i) => { if (el.type === "checkbox") el.checked = values[i]; else el.value = values[i]; });
-    if (method?.disabled) { result.textContent = t("method_in_development"); return; }
     if (!['adg-ui-v14', 'adg-ui-v15'].includes(config.schema)) $("#canary-link-style").value = "text";
     // Retain the legacy settings slots while always using automatic canary defaults.
     $("#canary-name").value = "";
@@ -2987,7 +3288,7 @@ $("#settings-file").addEventListener("change", async event => {
     }
     form.querySelectorAll('input[type="url"], [data-secret-url], #env-url, #db-url, #web-url')
       .forEach(el => { el.value = el.defaultValue; });
-    method.checked = true; updateFields(true); updateMethodFilter("all"); estimate(); updateMazeEstimate(); updatePathMazeEstimate(); result.textContent = t("config_loaded");
+    method.checked = true; updateFields(true); updateMethodFilter("all"); estimate(); updateMazeEstimate(); updateEncodingEstimate(); updatePathMazeEstimate(); result.textContent = t("config_loaded");
   } catch (error) { result.textContent = error.message === "unsafe_setting_text" ? t("unsafe_setting_text") : error.message === "sensitive_setting_text" ? t("sensitive_setting_text") : t("config_invalid"); }
 });
 }

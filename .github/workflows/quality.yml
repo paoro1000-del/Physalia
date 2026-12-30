@@ -89,3 +89,7 @@ jobs:
       - name: Run browser integration checks
         if: matrix.os == 'windows-latest'
         run: python tests/browser_smoke.py
+
+      - name: Exercise offline and loopback interactive trap fixtures
+        if: matrix.os == 'windows-latest'
+        run: python tests/challenge_browser.py

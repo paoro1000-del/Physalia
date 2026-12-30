@@ -6,15 +6,15 @@
 
 ![インフィニット・ストリームのイメージ](../../images/01-0011_infinite_stream_ja.jpg)
 
-**提供状況：開発中・初版では利用不可**
+**隔離評価用の試用版**　通常は無効です。`python app.py --preview-methods --open` で起動すると試せます。
 
 ### 仕組みと想定する脅威
 
-認証付きの隔離経路で接続中に終端のないデータを返し、全量の取得完了を待つ相手の時間を使わせる構想です。帯域と同時接続の制限、停止手順を設けます。
+認証付きのローカル配信サーバーで、全量取得を待つクライアントの挙動を評価します。試用版は1回の取得につき60秒または1 MiBのいずれかに達した時点で配信を終了します。
 
 ### 運用と限界
 
-初版の画面・APIでは選択・生成できません。部分取得、切断、並列探索で回避され、応答自体が不審に見える場合もあります。配信側で開始イベント、容量、負荷と停止を管理する必要があります。
+配置ZIPのREADMEに従ってPython 3.11以降で起動します。配信用・停止用トークンは別の非公開JSONにあります。合計1〜64 KiB/秒、同時1〜8接続で、複数要求の累積上限はありません。開始・終了イベントを収集し、停止は管理用トークンで行います。部分取得や並列探索で待機を回避できます。
 
 効果は設計上の仮説です。攻撃者がデコイを見抜く、無視する、別経路で本物に到達する場合もあり、検知や遅延は保証されません。[配置・検知・対応](../deployment_ja.md)と[評価方法](../deception_evaluation.md)を参照してください。
 
@@ -22,14 +22,14 @@
 
 ![Illustration of Infinite Stream](../../images/01-0011_infinite_stream_en.jpg)
 
-**Availability: In development; unavailable in initial release**
+**Isolated preview** — disabled by default. Start with `python app.py --preview-methods --open`.
 
 ### How it works and the threat considered
 
-A proposed authenticated isolated endpoint sends data without a total size or duration cutoff while connected, potentially occupying a client that waits for a complete download. Rate, concurrency and operator stop need controls.
+Use an authenticated loopback server to study clients that wait for a complete download. Each preview download ends after 60 seconds or 1 MiB, whichever comes first.
 
 ### Operation and limitations
 
-Unavailable through the initial-release UI and API. Partial downloads, disconnects and parallel exploration bypass the wait; the response may look suspicious. The host must manage start events, capacity, load and shutdown.
+Follow the deployment ZIP README using Python 3.11+. Keep the separate JSON containing the access and stop tokens private. Limits are 1–64 KiB/s shared across 1–8 streams, with no cumulative quota. Collect start and end events and use the admin token to stop delivery. Partial downloads or parallel tasks can bypass the wait.
 
 The effect is a design hypothesis. An intruder can identify or ignore decoys or reach the real target by another route; neither detection nor delay is guaranteed. See [deployment and response](../deployment_en.md) and [evaluation](../deception_evaluation.md).

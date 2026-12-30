@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="adg-preview-methods" content="__PREVIEW_METHODS__">
   <meta name="adg-token" content="__SESSION_TOKEN__">
   <meta name="adg-generation-request-limit" content="__MAX_GENERATION_REQUEST_BYTES__">
   <title>Physalia</title>
@@ -171,15 +172,16 @@
         <label class="card" data-fit="files credentials exfiltration"><input type="radio" name="kind" value="nest"><span class="icon violet">◇</span><strong data-i18n="nest_title">エンクリプテッド・ディープ・ネスト</strong><small data-i18n="nest_card">暗号化された偽候補を重ねて探索を遅らせる</small><span class="method-tags"><span class="method-tag delay" data-i18n="tag_delay">遅延</span><span class="method-tag leak" data-i18n="tag_leak">流出後の攪乱</span><span class="method-tag ai" data-i18n="tag_ai">AI攻撃を想定</span></span><span class="card-foot">AES ZIP <b>↗</b></span></label>
         <label class="card" data-fit="database exfiltration"><input type="radio" name="kind" value="database"><span class="icon blue">▤</span><strong data-i18n="database_title">デコイ・データベース</strong><small data-i18n="database_card">架空のデータベースで真偽の判断を迷わせる</small><span class="method-tags"><span class="method-tag lure" data-i18n="tag_lure">デコイ誘導</span><span class="method-tag leak" data-i18n="tag_leak">流出後の攪乱</span><span class="method-tag delay" data-i18n="tag_delay">遅延</span></span><span class="card-foot">SQLITE <b>↗</b></span></label>
         <label class="card" data-fit="website"><input type="radio" name="kind" value="web"><span class="icon amber">▦</span><strong data-i18n="web_title">スタティック・デコイ・ポータル</strong><small data-i18n="web_card">偽のポータル画面で探索を誘い込む</small><span class="method-tags"><span class="method-tag lure" data-i18n="tag_lure">デコイ誘導</span></span><span class="card-foot">HTML <b>↗</b></span></label>
-        <label class="card" data-fit="website"><input type="radio" name="kind" value="fake_trap"><span class="icon amber">⚑</span><strong data-i18n="fake_title">フェイクトラップ</strong><small data-i18n="fake_card">警告や待機表示で再確認を促す</small><span class="method-tags"><span class="method-tag delay" data-i18n="tag_delay">遅延</span><span class="method-tag ai" data-i18n="tag_ai">AI攻撃を想定</span></span><span class="card-foot">HTML <b>↗</b></span></label>
+        <label class="card" data-fit="website credentials"><input type="radio" name="kind" value="fake_trap"><span class="icon amber">⚑</span><strong data-i18n="fake_title">フェイクトラップ</strong><small data-i18n="fake_card">ゲーム・ロボット判定・業務確認・警告</small><span class="method-tags"><span class="method-tag delay" data-i18n="tag_delay">遅延</span><span class="method-tag ai" data-i18n="tag_ai">AI攻撃を想定</span></span><span class="card-foot">HTML <b>↗</b></span></label>
         <label class="card" data-fit="database exfiltration"><input type="radio" name="kind" value="data_dilution"><span class="icon blue">≋</span><strong data-i18n="dilution_title">データ・ディルーション</strong><small data-i18n="dilution_card">本物に偽レコードを混ぜて選別を困難に</small><span class="method-tags"><span class="method-tag leak" data-i18n="tag_leak">流出後の攪乱</span></span><span class="card-foot"><span data-i18n="overview_only">解説のみ・生成機能なし</span> <b>↗</b></span></label>
         <label class="card" data-fit="files ransomware"><input type="radio" name="kind" value="path_maze"><span class="icon teal">⌘</span><strong data-i18n="path_maze_title">パス・メイズ</strong><small data-i18n="path_maze_card">架空ファイルを通常のフォルダーに分散</small><span class="method-tags"><span class="method-tag delay" data-i18n="tag_delay">遅延</span></span><span class="card-foot">STATIC ZIP <b>↗</b></span></label>
         <label class="card" data-fit="files ransomware"><input type="radio" name="kind" value="sparse_decoy"><span class="icon amber">◫</span><strong data-i18n="sparse_title">スパース・デコイ</strong><small data-i18n="sparse_card">見かけ上大きな架空ファイルを作成</small><span class="method-tags"><span class="method-tag delay" data-i18n="tag_delay">遅延</span></span><span class="card-foot">LOCAL FILE <b>↗</b></span></label>
         <label class="card" data-fit="files exfiltration ransomware"><input type="radio" name="kind" value="ransomware_tripwire"><span class="icon amber">⏱</span><strong data-i18n="tripwire_title">ランサムウェア・デコイフラッド</strong><small data-i18n="tripwire_card">処理された架空ファイルを補充</small><span class="method-tags"><span class="method-tag delay" data-i18n="tag_delay">遅延</span></span><span class="card-foot">LOCAL SCRIPT <b>↗</b></span></label>
-        <label class="card" data-fit="exfiltration"><input type="radio" name="kind" value="stream"><span class="icon violet">∞</span><strong data-i18n="stream_title">インフィニット・ストリーム</strong><small data-i18n="stream_card">終わりのない配信でダウンロードを引き延ばす</small><span class="method-tags"><span class="method-tag delay" data-i18n="tag_delay">遅延</span><span class="method-tag lure" data-i18n="tag_lure">デコイ誘導</span></span><span class="card-foot">PYTHON SERVER <b>↗</b></span></label>
+        <label class="card" data-fit="exfiltration"><input type="radio" name="kind" value="stream"><span class="icon violet">∞</span><strong data-i18n="stream_title">インフィニット・ストリーム</strong><small data-i18n="stream_card">帯域を制限した配信で取得時間を検証</small><span class="method-tags"><span class="method-tag delay" data-i18n="tag_delay">遅延</span><span class="method-tag lure" data-i18n="tag_lure">デコイ誘導</span></span><span class="card-foot">PYTHON SERVER <b>↗</b></span></label>
         <label class="card" data-fit="files website exfiltration"><input type="radio" name="kind" value="directory_maze"><span class="icon teal">⌘</span><strong data-i18n="directory_title">ディレクトリ・メイズ</strong><small data-i18n="directory_card">偽ファイルを階層に配置して探索を増やす</small><span class="method-tags"><span class="method-tag delay" data-i18n="tag_delay">遅延</span><span class="method-tag lure" data-i18n="tag_lure">デコイ誘導</span><span class="method-tag ai" data-i18n="tag_ai">AI攻撃を想定</span></span><span class="card-foot">STATIC ZIP <b>↗</b></span></label>
         <label class="card" data-fit="files exfiltration"><input type="radio" name="kind" value="encoding_maze"><span class="icon blue">≋</span><strong data-i18n="encoding_title">エンコーディング・メイズ</strong><small data-i18n="encoding_card">多段変換した偽候補で内容の確認を増やす</small><span class="method-tags"><span class="method-tag delay" data-i18n="tag_delay">遅延</span><span class="method-tag leak" data-i18n="tag_leak">流出後の攪乱</span><span class="method-tag ai" data-i18n="tag_ai">AI攻撃を想定</span></span><span class="card-foot">ENCODED ZIP <b>↗</b></span></label>
       </div>
+      <p id="preview-method-note" class="help" hidden></p>
       <div class="section-head second"><div><span class="step">03</span><h2 data-i18n="review_method">選んだ対策を確認</h2></div><span data-i18n="review_method_help">仕組み・期待できること・限界</span></div>
         <p id="csv-safety-note" class="explanation-note" role="status" aria-live="polite" data-i18n="csv_safety_note" hidden>CSVにはセル型の情報がありません。数式として解釈され得るテキストには先頭にアポストロフィを付けてリスクを下げますが、CSV上にもアポストロフィが残り、表計算ソフトの取込動作は異なります。配置前に利用するソフトで確認してください。</p>
       <form id="generator" class="panel" novalidate>
@@ -276,25 +278,98 @@
         </div>
         <div id="web-fields" class="fields" hidden>
           <div class="panel-title"><h3 data-i18n="web_title">スタティック・デコイ・ポータル</h3><p data-i18n="web_desc">静的なアーカイブ画面を生成します。</p></div>
-          <label for="web-scenario" data-i18n="web_scenario_label">サイトの用途</label><select id="web-scenario"><option value="operations" data-i18n="web_scenario_operations">運用ポータル</option><option value="shared" data-i18n="web_scenario_shared">共有ドキュメント</option><option value="archive" data-i18n="web_scenario_archive">業務アーカイブ</option><option value="records" data-i18n="web_scenario_records">記録管理</option></select>
+          <label for="web-scenario" data-i18n="web_scenario_label">サイトの用途</label>
+          <select id="web-scenario">
+            <option value="operations" data-i18n="web_scenario_operations">運用ポータル</option>
+            <option value="shared" data-i18n="web_scenario_shared">共有ドキュメント</option>
+            <option value="archive" data-i18n="web_scenario_archive">業務アーカイブ</option>
+            <option value="records" data-i18n="web_scenario_records">記録管理</option>
+            <option value="handover" data-i18n="web_scenario_handover" data-register>管理権限の引き継ぎ</option>
+            <option value="restore" data-i18n="web_scenario_restore" data-register>権限台帳の復元</option>
+            <option value="routing" data-i18n="web_scenario_routing" data-register>管理権限の移管記録</option>
+          </select>
           <div hidden><label for="title" data-i18n="page_title">画面タイトル</label><input id="title" type="text" maxlength="80"></div>
           <label for="web-url"><span data-i18n="canary_url">カナリアURL</span> <span class="optional" data-i18n="optional">任意</span></label><textarea id="web-url" rows="1" inputmode="url" spellcheck="false" autocapitalize="none" placeholder="https://..." maxlength="2048" autocomplete="off">__LOCAL_CANARY_URL__</textarea>
           <p class="help" data-i18n="local_canary_scope">初期のカナリアページURLは、このPCでPhysaliaを起動している間だけ動作確認に使えます。別PCからは届きません。本番運用では、HTTPSで外部ネットワークからアクセスできる場所にカナリアページを公開し、そのURLをここに指定してください。</p>
-          <p class="help" data-i18n="web_help">URLを指定するとリンクを配置します。ページを開くだけではURLにアクセスしません。</p>
+          <p id="web-help" class="help" data-i18n="web_help">URLを指定するとリンクを配置します。ページを開くだけではURLにアクセスしません。</p>
           <div class="inline-note" data-i18n="web_note">静的HTMLです。ログイン、設定変更、アクセス監視、無限配信には別途サーバーが必要です。</div>
         </div>
         <div id="fake_trap-fields" class="fields" hidden>
-          <div class="panel-title"><h3 data-i18n="fake_title">フェイクトラップ</h3><p data-i18n="fake_desc">警告または待機表示の静的HTMLを生成します。</p></div>
-          <label for="fake-variant" data-i18n="fake_variant">表示パターン</label><select id="fake-variant"><option value="warning" data-i18n="fake_warning">異常アクセスの警告</option><option value="reported" data-i18n="fake_reported">確認リクエスト受付済み</option><option value="waiting" data-i18n="fake_waiting">セッション確認中</option><option value="maintenance" data-i18n="fake_maintenance">サービスメンテナンス</option><option value="device_review" data-i18n="fake_device_review">新しいデバイスの確認</option><option value="access_request" data-i18n="fake_access_request">アクセス申請の確認</option><option value="sync_status" data-i18n="fake_sync_status">アカウント同期状況</option><option value="policy_update" data-i18n="fake_policy_update">セキュリティ設定更新</option></select>
-          <label class="check-label"><input id="fake-embed-canary" type="checkbox"><span data-i18n="fake_embed_canary">ページ表示時にカナリアURLへ接続する</span></label>
+          <div class="panel-title"><h3 data-i18n="fake_title">フェイクトラップ</h3><p data-i18n="fake_desc">表示だけの画面と、操作できる課題を選べます。</p></div>
+          <div class="challenge-presets" role="group" aria-labelledby="challenge-presets-title">
+            <span id="challenge-presets-title" data-i18n="challenge_presets">パターンと回数をまとめて選択</span>
+            <button type="button" data-challenge="cascade" data-rounds="1" aria-pressed="false" data-i18n="challenge_quick_game">ゲームを1回</button>
+            <button type="button" data-challenge="human_check" data-rounds="0" aria-pressed="false" data-i18n="challenge_quick_check">ロボット判定を連続</button>
+            <button type="button" data-challenge="recovery_review" data-rounds="3" aria-pressed="false" data-i18n="challenge_quick_review">復旧申請を3段階で審査</button>
+          </div>
+          <label for="fake-variant" data-i18n="fake_variant">表示パターン</label>
+          <select id="fake-variant">
+            <optgroup data-i18n-group="challenge_group_status" label="状態表示">
+              <option value="warning" data-i18n="fake_warning">サインインの追加確認</option>
+              <option value="reported" data-i18n="fake_reported">確認リクエスト受付済み</option>
+              <option value="waiting" data-i18n="fake_waiting">セッション確認中</option>
+              <option value="maintenance" data-i18n="fake_maintenance">サービスメンテナンス</option>
+              <option value="device_review" data-i18n="fake_device_review">新しいデバイスの確認</option>
+              <option value="access_request" data-i18n="fake_access_request">アクセス申請の確認</option>
+              <option value="sync_status" data-i18n="fake_sync_status">アカウント同期状況</option>
+              <option value="policy_update" data-i18n="fake_policy_update">セキュリティ設定更新</option>
+            </optgroup>
+            <optgroup data-interactive data-i18n-group="challenge_group_games" label="ゲーム">
+              <option value="cascade" data-i18n="challenge_cascade">ゲーム｜信号整列</option>
+              <option value="relay" data-i18n="challenge_relay">ゲーム｜移動レーン</option>
+              <option value="circuit" data-i18n="challenge_circuit">ゲーム｜経路の復旧</option>
+            </optgroup>
+            <optgroup data-interactive data-i18n-group="challenge_group_checks" label="ロボット判定">
+              <option value="human_check" data-i18n="challenge_human_check">ロボット判定｜3種類を交互に出題</option>
+              <option value="adaptive_check" data-i18n="challenge_adaptive_check">ロボット判定｜4種類を段階的に出題</option>
+              <option value="signals" data-i18n="challenge_signals">ロボット判定｜信号機の選択</option>
+              <option value="signal_refresh" data-i18n="challenge_signal_refresh">ロボット判定｜信号機の選択と画像の入れ替え</option>
+              <option value="glyphs" data-i18n="challenge_glyphs">ロボット判定｜ゆがんだ文字</option>
+              <option value="jigsaw" data-i18n="challenge_jigsaw">ロボット判定｜ジグソーパズル</option>
+              <option value="upright" data-i18n="challenge_upright">ロボット判定｜画像の向き合わせ</option>
+            </optgroup>
+            <optgroup data-interactive data-i18n-group="challenge_group_reviews" label="業務確認">
+              <option value="permissions" data-i18n="challenge_permissions">業務確認｜申請権限の照合</option>
+              <option value="timeline" data-i18n="challenge_timeline">業務確認｜復旧ポイントの選定</option>
+              <option value="restore_chain" data-i18n="challenge_restore_chain">業務確認｜バックアップの適用順</option>
+              <option value="recovery_review" data-i18n="challenge_recovery_review">業務確認｜復旧申請の審査（3段階）</option>
+            </optgroup>
+          </select>
+          <section class="challenge-options" id="challenge-options" hidden>
+            <div class="form-grid">
+              <div><label for="challenge-level" data-i18n="challenge_level">難易度</label>
+                <select id="challenge-level"><option value="1" data-i18n="challenge_easy">低</option><option value="2" selected data-i18n="challenge_normal">標準</option><option value="3" data-i18n="challenge_hard">高</option></select></div>
+              <div><label for="challenge-rounds" data-i18n="challenge_rounds">クリア回数</label>
+                <select id="challenge-rounds" aria-describedby="challenge-mode-note"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option>8</option><option>9</option><option>10</option><option>11</option><option>12</option><option value="0" data-i18n="challenge_repeat">連続（終了操作まで）</option></select></div>
+            </div>
+            <p id="challenge-description" class="help"></p>
+            <p id="challenge-mode-note" class="help" aria-live="polite"></p>
+            <a id="challenge-demo" target="_blank" rel="noopener noreferrer" data-i18n="challenge_demo">監視なしで試す（新しいタブ）</a>
+            <label class="check-label"><input id="challenge-portal" type="checkbox" aria-describedby="challenge-portal-help"><span data-i18n="challenge_portal">申請一覧から課題へ進むサイト一式も生成する</span></label>
+            <p class="help" id="challenge-portal-help" data-i18n="challenge_portal_help" hidden>配置用ZIPに確認待ちの申請1件と処理済みの申請3～5件の一覧、履歴CSV、各申請の詳細と課題をまとめます。監視先を含むのは監視を有効にした課題だけです。試用リンクでは課題を直接開きます。</p>
+            <p class="help" data-i18n="challenge_limits">確認はブラウザー内だけで動作します。認証や権限付与は行いません。HTMLの解析や別経路の利用で回避できます。管理する隔離環境で試してください。</p>
+          </section>
+          <label class="check-label"><input id="fake-embed-canary" type="checkbox"><span data-i18n="fake_embed_canary">監視先へ接触を記録する（任意）</span></label>
           <p class="help" data-i18n="fake_canary_default_note">初期状態はOFFです。意図しない外部通信や監視先への接触を避け、明示的に有効化した場合だけ監視要求を含めます。</p>
-          <div id="fake-canary-fields" hidden><label for="fake-canary-url" data-i18n="fake_canary_url_label">監視用URL（カナリアURL）</label><textarea id="fake-canary-url" data-secret-url rows="1" inputmode="url" spellcheck="false" autocapitalize="none" placeholder="https://..." maxlength="2048" autocomplete="off">__LOCAL_CANARY_URL__</textarea><p class="help" data-i18n="fake_canary_help">監視用URL（カナリアURL）は、接触を記録する監視サービスから発行されたHTTPS URLです。この設定をONにしてURLを入力すると、ページ表示時に埋め込み画像のGET要求として監視先へ接続します。独自APIの実装は不要です。</p></div>
-          <p class="inline-note" data-i18n="fake_note">監視設定がOFFまたは監視用URLが空欄の場合、外部要求はありません。設定をONにしてURLを入力すると、ページ表示時に接触を記録します。プレビューやメールスキャナーも要求する場合があります。</p>
+          <div id="challenge-contact-options" hidden>
+            <label for="challenge-contact" data-i18n="challenge_contact">監視先に接続するタイミング</label>
+            <select id="challenge-contact" aria-describedby="challenge-contact-note challenge-contact-warning">
+              <option value="open" data-i18n="challenge_on_open">ページ表示時</option>
+              <option value="first_action" data-i18n="challenge_on_action">最初に解答・確認ボタンを押した時</option>
+              <option value="first_pass" data-i18n="challenge_on_pass">最初の1問をクリアした時</option>
+              <option value="complete" data-i18n="challenge_on_complete">全問クリア時（回数指定のみ）</option>
+            </select>
+            <p id="challenge-contact-error" class="inline-note" role="alert" data-i18n="challenge_contact_error" hidden>連続モードには全問クリアがありません。監視のタイミングを変更するか、回数を指定してください。</p>
+            <p class="help" id="challenge-contact-note" role="status"></p>
+            <p class="help" id="challenge-contact-warning" data-i18n="challenge_contact_help">解答や操作履歴は送信しません。URLに直接アクセスできるため、接触は正解の証明になりません。別経路での取得が通知より先になる場合があります。</p>
+          </div>
+          <div id="fake-canary-fields" hidden><label for="fake-canary-url" data-i18n="fake_canary_url_label">監視用URL（カナリアURL）</label><textarea id="fake-canary-url" data-secret-url rows="1" inputmode="url" spellcheck="false" autocapitalize="none" placeholder="https://..." maxlength="2048" autocomplete="off">__LOCAL_CANARY_URL__</textarea><p class="help" data-i18n="fake_canary_help">監視用URL（カナリアURL）は、接触を記録する監視サービスから発行されたHTTPS URLです。この設定をONにしてURLを入力すると、指定したタイミングで埋め込み画像のGET要求として監視先へ接続します。独自APIの実装は不要です。</p></div>
+          <p class="inline-note" id="fake-monitoring-note" data-i18n="fake_note">監視設定がOFFまたは監視用URLが空欄の場合、外部要求はありません。設定をONにしてURLを入力すると、指定したタイミングで接触を記録します。プレビューやメールスキャナーも要求する場合があります。</p>
         </div>
         <div id="ransomware_tripwire-fields" class="fields" hidden>
           <div class="panel-title"><h3 data-i18n="tripwire_title">ランサムウェア・デコイフラッド</h3><p data-i18n="tripwire_desc">架空ファイルと、その変更時に別の架空ファイルを補充するスクリプトを作成します。</p></div>
           <label for="tripwire-files" data-i18n="tripwire_files_label">配置する架空ファイル数（4〜8）</label><input id="tripwire-files" type="number" value="6" min="4" max="8" required>
-          <p class="inline-note" data-i18n="tripwire_note">配置ZIPには架空ファイルだけを入れます。監視スクリプトは運用者専用ファイルとして別に保存し、監視先でPython 3.11以降を使って実行します。ファイル内容の変更・削除・差し替えを最短約1秒間隔でローカル記録します。読み取りだけは検知せず、自動停止もしません。見逃しや誤検知があり、本番データの保護や復元にはなりません。対象ディレクトリは正規アプリの書き込み経路から外し、ログは別の保護された場所へ保存してください。</p>
+          <p class="inline-note" data-i18n="tripwire_note">配置ZIPには架空ファイルだけを入れます。監視スクリプトは運用者専用ファイルとして別に保存し、監視先でPython 3.11以降を使って実行します。ファイル内容の変更・削除・差し替えを既定で約1秒間隔でローカル記録します。読み取りだけは検知せず、自動停止もしません。見逃しや誤検知があり、本番データの保護や復元にはなりません。対象ディレクトリは正規アプリの書き込み経路から外し、ログは別の保護された場所へ保存してください。</p>
         </div>
         <div id="path_maze-fields" class="fields" hidden>
           <div class="panel-title"><h3 data-i18n="path_maze_title">パス・メイズ</h3><p data-i18n="path_maze_desc">既定で13階層、最大20階層のフォルダーと多数の分岐・交差リンクを生成します。</p></div>
@@ -321,7 +396,7 @@
           <div><label for="stream-port" data-i18n="stream_port">ローカル待受ポート</label><input id="stream-port" type="number" value="9080" min="1024" max="65535" required></div>
           <div><label for="stream-rate" data-i18n="stream_rate">全接続の合計帯域（KiB/秒）</label><input id="stream-rate" type="number" value="8" min="1" max="64" required></div>
            <div><label for="stream-concurrency" data-i18n="stream_concurrency">同時配信数</label><input id="stream-concurrency" type="number" value="2" min="1" max="8" required></div></div>
-           <p class="help" data-i18n="stream_help">接続が続く限り、総容量・総時間による自動終了はありません。ただし、バックエンドは5秒間無通信が続くと接続を終了し、受信側が読み取らず書き込みが詰まった場合も対象です。クライアント切断、管理用の停止操作、障害等でも終了します。検証時は受信側で短時間のタイムアウトを指定してください。速度設定は累積配信量の上限ではありません。</p></details>
+           <p class="help" data-i18n="stream_help">1回の配信は最長60秒・最大1 MiBです。バックエンドは5秒間無通信が続くと接続を終了し、受信側が読み取らず書き込みが詰まった場合も対象です。クライアント切断、管理用の停止操作、障害等でも終了します。検証時は受信側で短時間のタイムアウトを指定してください。速度設定は累積配信量の上限ではありません。</p></details>
            <details class="stream-ops-details"><summary data-i18n="stream_ops_summary">運用・ログの詳細</summary><div class="inline-note" data-i18n="stream_note">Python標準ライブラリのみで起動できます。127.0.0.1待受・Bearer認証付きです。配信用と管理用のトークンは管理者専用JSONに保存し、配置ZIPには含めません。配信開始・終了時に秘密情報とIPを含まないJSONイベントを標準出力へ記録します。payload_bytes_sentは、チャンク全体の書き込みとflushが成功したデータ本体の合計です。失敗したチャンクの部分書き込みやHTTP/TCPの通信制御分は含まず、クライアントの受信確認でもありません。保護されたログ収集と通知は別途設定してください。中継設定は同梱READMEを参照してください。認証済みのHEAD確認は本体を配信せず、stream_probeイベントを記録します。配信枠を消費しません。</div></details>
         </div>
         <div id="directory_maze-fields" class="fields" hidden>

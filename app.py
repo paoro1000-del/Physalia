@@ -29,6 +29,7 @@ from physalia.ransomware_decoys import create_sparse_file, create_sparse_tar
 from physalia.i18n import translate
 from physalia.database import public_templates
 from physalia.app_logging import configure_logging
+from physalia.interactive import VARIANTS as CHALLENGE_VARIANTS, interactive_page
 
 STATIC = Path(__file__).parent / "web"
 APP_VERSION = (STATIC.parent / "VERSION").read_text(encoding="utf-8").strip()
@@ -279,6 +280,7 @@ class LocalThreadingHTTPServer(ThreadingHTTPServer):
     allow_reuse_address = False
 
     def __init__(self, server_address, handler):
+        self.preview_methods = False
         self.worker_slots = threading.BoundedSemaphore(MAX_HTTP_WORKERS)
         self.canary_lock = threading.Lock()
         self.default_canary_token = secrets.token_urlsafe(32)
@@ -673,6 +675,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._headers(200, "text/html; charset=utf-8", body,
                                  csp="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'",
                                  permissions_policy="camera=(), microphone=(), geolocation=(self), payment=(), usb=()")
+        preview = re.fullmatch(r"/challenge-preview/(ja|en)/([a-z_]{1,24})/([123])/([0-9]|1[0-2])", self.path)
+        if preview and preview[2] in CHALLENGE_VARIANTS:
+            page, policy = interactive_page({"variant": preview[2], "level": int(preview[3]),
+                                       "rounds": int(preview[4])}, preview[1], preview=True)
+            # The document adds its own script hash. Keep this preview in an
+            # opaque origin, without forms, network requests or parent access.
+            return self._headers(200, "text/html; charset=utf-8", page, csp=policy)
         if self.path == "/api/local-canary-events":
             session_token = self._single_header("X-ADG-Token") or ""
             if not session_token.isascii() or not secrets.compare_digest(session_token, SESSION_TOKEN):
@@ -733,6 +742,7 @@ class Handler(BaseHTTPRequestHandler):
         content = (STATIC / name).read_bytes()
         if name == "index.html":
             content = content.replace(b"__SESSION_TOKEN__", SESSION_TOKEN.encode("ascii"))
+            content = content.replace(b"__PREVIEW_METHODS__", b"enabled" if self.server.preview_methods else b"disabled")
             local_canary_url = f"http://127.0.0.1:{self.server.server_port}/canary/{self.server.default_canary_token}"
             content = content.replace(b"__LOCAL_CANARY_URL__", local_canary_url.encode("ascii"))
             content = content.replace(b"__MAX_GENERATION_REQUEST_BYTES__", str(MAX_REQUEST).encode("ascii"))
@@ -973,7 +983,7 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError(translate("invalid_input", language))
             kind = data.get("kind")
             settings = data.get("settings")
-            if isinstance(kind, str) and kind in DEVELOPMENT_METHODS:
+            if not self.server.preview_methods and isinstance(kind, str) and kind in DEVELOPMENT_METHODS:
                 raise ValueError(translate("method_in_development", language))
             LOGGER.debug("generation_payload_parsed id=%s kind=%s setting_count=%d has_destination=%s",
                          self.request_id, kind if isinstance(kind, str) and kind in GENERATORS else "invalid",
@@ -1071,16 +1081,37 @@ class Handler(BaseHTTPRequestHandler):
             LOGGER.debug("generation_failure_traceback id=%s",
                          getattr(self, "request_id", "unclassified"), exc_info=True)
             self._json(500, {"error": translate("generation_failed", language)})
+
+
+def data_directory():
+    if not getattr(sys, "frozen", False):
+        return STATIC.parent
+    directory = Path(os.environ["LOCALAPPDATA"]) / "Physalia"
+    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        with (directory / "app_config.json").open("x", encoding="utf-8") as config:
+            json.dump({"port": 8765, "log_level": "INFO"}, config, indent=2)
+    except FileExistsError:
+        pass
+    return directory
+
+
 def main():
     language_parser = argparse.ArgumentParser(add_help=False)
     language_parser.add_argument("--lang", choices=("ja", "en"), default="ja")
     language = language_parser.parse_known_args()[0].lang
     parser = argparse.ArgumentParser(description=translate("server_description", language), parents=[language_parser])
     parser.add_argument("--port", type=int, default=None)
-    parser.add_argument("--open", action="store_true", help=translate("open_help", language))
+    parser.add_argument("--preview-methods", action="store_true",
+                        help="隔離評価用に開発中の4対策を有効にします。" if language == "ja"
+                        else "Enable four preview methods for isolated evaluation.")
+    parser.add_argument("--open", action=argparse.BooleanOptionalAction,
+                        default=getattr(sys, "frozen", False), help=translate("open_help", language))
     args = parser.parse_args()
+    directory = data_directory()
+    config_path = directory / "app_config.json"
     try:
-        app_config = json.loads((Path(__file__).parent / "app_config.json").read_text(encoding="utf-8"))
+        app_config = json.loads(config_path.read_text(encoding="utf-8"))
         if not isinstance(app_config, dict):
             raise ValueError("configuration root must be an object")
     except FileNotFoundError:
@@ -1094,9 +1125,10 @@ def main():
     port = configured_port if args.port is None else args.port
     if not 0 <= port <= 65535:
         parser.error(translate("port_error", language))
-    configure_logging()
+    configure_logging(config_path, directory / "logs")
     try:
         server = LocalThreadingHTTPServer(("127.0.0.1", port), Handler)
+        server.preview_methods = args.preview_methods
     except OSError as exc:
         LOGGER.error("server_bind_failed host=%s port=%s error_type=%s errno=%s",
                      "127.0.0.1", port, type(exc).__name__, exc.errno)
@@ -1118,4 +1150,15 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    if getattr(sys, "frozen", False) and len(sys.argv) == 1:
+        try:
+            main()
+        except (OSError, SystemExit) as error:
+            if isinstance(error, OSError):
+                print(error, file=sys.stderr)
+            print(r"設定 / Settings: %LOCALAPPDATA%\Physalia\app_config.json")
+            if sys.stdin.isatty():
+                input("Enter で閉じる / Press Enter to close")
+            raise SystemExit(1) from error
+    else:
+        main()

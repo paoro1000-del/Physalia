@@ -19,10 +19,10 @@ from physalia.database import records
 from physalia.formats import FORMATS, STATIC_HTML_SECURITY_META, render, render_switchable_env, resolve_context
 from physalia.i18n import translate
 from physalia.nesting import Artifact
-from physalia.naming import FORMAT_NAMES, plausible_filename
+from physalia.naming import plausible_filename
 from physalia.stream_runtime import validate_config
 from physalia.scenarios import place_canary, scenario_for
-from physalia.validation import CanaryURLCycle, canary_url_list, filename, integer, text
+from physalia.validation import CanaryURLCycle, canary_url_list, integer, text
 
 LOGGER = logging.getLogger("physalia")
 
@@ -31,13 +31,18 @@ MAX_MAZE_BYTES = 16 * 1024 * 1024
 MAX_DIRECTORIES = 400
 WINDOWS_RESERVED_NAMES = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(10)),
                           *(f"lpt{i}" for i in range(10))}
-DIRECTORY_NAMES = (
-    "accounts", "archive", "backups", "billing", "compliance", "config", "contracts",
-    "customers", "departments", "exports", "finance", "imports", "inventory", "legal",
-    "migrations", "operations", "projects", "reports", "retention", "shared", "support",
-    "users", "vendors", "workflows",
-)
+CONTEXT_FOLDERS = {
+    "billing": ("billing", "finance", "vendors", "contracts"),
+    "service": ("accounts", "config", "operations", "users"),
+    "support": ("customers", "support", "migrations", "imports"),
+    "reports": ("reports", "retention", "archive", "backups"),
+}
 DIRECTORY_LABELS = {
+    "cards": ("Payment cards", "支払カード"), "companies": ("Companies", "取引先企業"),
+    "passwords": ("Password vault", "認証情報保管庫"), "invoices": ("Invoices", "請求書"),
+    "employees": ("Employees", "従業員"), "orders": ("Orders", "受注"),
+    "tickets": ("Tickets", "チケット"), "assets": ("IT assets", "IT資産"),
+    "api_credentials": ("API credentials", "API認証情報"), "cloud": ("Cloud resources", "クラウド資産"),
     "accounts": ("Accounts", "アカウント"), "archive": ("Archive", "アーカイブ"),
     "backups": ("Backups", "バックアップ"), "billing": ("Billing", "請求"),
     "compliance": ("Compliance", "コンプライアンス"), "config": ("Configuration", "設定"),
@@ -98,6 +103,11 @@ def bundle(name, files, inventory, summary, language="ja", size_error_key="maze_
     deployment = output.getvalue()
     if len(deployment) > MAX_MAZE_BYTES:
         raise ValueError(translate(size_error_key, language))
+    if summary["kind"] in ("directory_maze", "encoding_maze"):
+        inventory["members"] = [
+            {"path": path, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+            for path, data in sorted(files)
+        ]
     operator = Artifact(name + ".operator.json", "application/json",
                         json.dumps(inventory, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8"))
     return Artifact(name + "_deployment.zip", "application/zip", deployment, [operator], summary)
@@ -133,28 +143,35 @@ def generate_directory_maze(settings, language="ja"):
     )
     nodes, children, files, inventory, size = [""], {}, [], [], 0
     current = [""]
+    levels = [current]
+    folders = dict.fromkeys((scenario["schema"], *CONTEXT_FOLDERS[scenario["context"]],
+                             "shared", "exports", "workflows", "projects"))
     for _ in range(depth):
         next_level = []
         for parent in current:
             children[parent] = []
             parent_name = posixpath.basename(parent)
-            candidates = tuple(folder for folder in DIRECTORY_NAMES if folder != parent_name)
+            candidates = [folder for folder in folders if folder != parent_name]
             for folder in rng.sample(candidates, branches):
                 child = posixpath.join(parent, folder)
                 children[parent].append(child)
                 nodes.append(child)
                 next_level.append(child)
+        levels.append(next_level)
         current = next_level
+
+    def folder_label(folder):
+        return DIRECTORY_LABELS[folder][0 if language == "en" else 1] if folder else title
+
     for node in nodes:
         links, documents = [], []
         canary_files = []
         for child in children.get(node, []):
             links.append(posixpath.join(child, "index.html"))
-        if cycles:
-            links.extend(posixpath.join(other, "index.html") for other in rng.sample(nodes, min(2, len(nodes))) if other != node)
-            if node:
-                links.append(posixpath.join(posixpath.dirname(node), "index.html"))
-        links = list(dict.fromkeys(links))
+        if cycles and node:
+            peers = [other for other in levels[node.count("/") + 1] if other != node]
+            links.extend(posixpath.join(other, "index.html") for other in rng.sample(peers, min(2, len(peers))))
+            links.append(posixpath.join(posixpath.dirname(node), "index.html"))
         env_count = 0
         used_leaves = set()
         for _ in range(per_directory):
@@ -165,7 +182,7 @@ def generate_directory_maze(settings, language="ja"):
                 used_leaves.add(leaf)
             else:
                 extension = FORMATS[fmt][0]
-                candidates = [f"{stem}.{extension}" for stem in FORMAT_NAMES[fmt]
+                candidates = [f"{stem}.{extension}" for stem in scenario["file_stems"]
                               if f"{stem}.{extension}" not in used_leaves]
                 leaf = rng.choice(candidates)
                 used_leaves.add(leaf)
@@ -195,18 +212,16 @@ def generate_directory_maze(settings, language="ja"):
                 canary_files.append(canary_record)
         index_links = "".join(
             f'<li><a href="{html.escape(posixpath.relpath(path, node or "."), quote=True)}">'
-            f'{html.escape(posixpath.basename(posixpath.dirname(path)) or title)}</a></li>' for path in links
+            f'{html.escape(folder_label(posixpath.basename(posixpath.dirname(path))))}</a></li>' for path in links
         )
         document_links = "".join(
             f'<li><a href="{html.escape(posixpath.basename(path), quote=True)}">'
             f'{html.escape(posixpath.basename(path))}</a></li>' for path in documents
         )
         folder = posixpath.basename(node)
-        label = DIRECTORY_LABELS.get(folder, (folder.title(), folder))[0 if language == "en" else 1]
-        context_label = label or title
+        label = folder_label(folder)
         page_title = title if not node else f"{label} | {title}"
-        breadcrumb = " / ".join([title] + [DIRECTORY_LABELS.get(part, (part.title(), part))[0 if language == "en" else 1]
-                                          for part in node.split("/") if part])
+        breadcrumb = " / ".join([title] + [folder_label(part) for part in node.split("/") if part])
         description = rng.choice(introductions)
         if language == "en":
             detail = rng.choice(("The related {label} files are grouped in the indexes below.",
@@ -218,7 +233,13 @@ def generate_directory_maze(settings, language="ja"):
                                  "リンク先から{label}の関連資料を確認できます。",
                                  "補足となる{label}の記録は隣接するフォルダーにも保管しています。",
                                  "フォルダー一覧には{label}の作業領域も含まれます。"))
-        description = f"{description} {detail.format(label=context_label)}"
+        related = ""
+        if links:
+            description = f"{description} {detail.format(label=label)}"
+            heading = "Related indexes" if language == "en" else "関連する一覧"
+            related = f"<section><h2>{heading}</h2><ul>{index_links}</ul></section>"
+        else:
+            description = ("Retained documents for this review." if language == "en" else "今回の確認対象となる保管文書です。")
         page = (f'<!doctype html><html lang="{language}"><head><meta charset="utf-8">'
                 f'<meta name="viewport" content="width=device-width, initial-scale=1">'
                 f'{STATIC_HTML_SECURITY_META}'
@@ -229,7 +250,7 @@ def generate_directory_maze(settings, language="ja"):
                 '</style></head><body><main><header>'
                 f'<p class="crumb">{html.escape(breadcrumb)}</p><h1>{html.escape(page_title)}</h1>'
                 f'<p>{html.escape(description)}</p></header>'
-                f'<section><h2>{"Related indexes" if language == "en" else "関連する一覧"}</h2><ul>{index_links}</ul></section>'
+                f'{related}'
                 f'<section><h2>{"Documents" if language == "en" else "文書"}</h2><ul>{document_links}</ul></section>'
                 '</main></body></html>').encode("utf-8")
         size += len(page)
@@ -246,6 +267,7 @@ def generate_directory_maze(settings, language="ja"):
         for item in inventory for entry in item["canary_files"]
     ][:3]
     summary = {"kind": "directory_maze", "directories": total, "documents": total * per_directory,
+               "scenario": scenario_name, "links": sum(len(item["links"]) for item in inventory),
                "canary_placements": canary_placements, "canary_location_examples": canary_examples}
     artifact = bundle(name, files, {"warning": translate("maze_operator_warning", language), "entrypoint": "index.html",
                                     "scenario": scenario_name, "schema": scenario["schema"],
@@ -309,8 +331,13 @@ def generate_encoding_maze(settings, language="ja"):
                              table=scenario["table"], canary_cell=canary_cell)
         digest = hashlib.sha256(content).hexdigest()
         pipeline = []
+        remaining = []
         for _ in range(layers):
-            codec = rng.choice(codecs)
+            if not remaining:
+                remaining = rng.sample(codecs, len(codecs))
+                if pipeline and len(remaining) > 1 and remaining[-1] == pipeline[0]:
+                    remaining.reverse()
+            codec = remaining.pop()
             # Limit before expansion and after serialization; no archive bomb or unbounded allocation.
             multiplier = 3 if codec == "percent" else 2 if codec == "hex" else 1.4
             if len(content) * multiplier + 1024 > MAX_MAZE_BYTES:
@@ -360,12 +387,12 @@ def _stream_preview(language):
     ja = language == "ja"
     words = ("インフィニット・ストリーム配信", "配信用トークン", "ダウンロードリンクを作成",
              "ダウンロードを開始", "管理用トークン（停止時のみ）", "すべての配信を停止",
-             "配信は無期限です。ダウンロードをキャンセルするか、管理用トークンで停止してください。",
+             "1回の配信は最長60秒・最大1 MiBです。ダウンロードをキャンセルするか、管理用トークンで停止してください。",
              "トークンは保存されません。サーバー終了はコンソールで Ctrl+C を押してください。",
              "待機中") if ja else (
              "Infinite Stream delivery", "Access token", "Create download link", "Start download",
              "Admin token (stop only)", "Stop all streams",
-             "The stream has no time or size limit. Cancel the download or stop delivery with the admin token.",
+             "Each download is limited to 60 seconds or 1 MiB, whichever comes first. Cancel the download or stop delivery with the admin token.",
              "Tokens are not stored. Press Ctrl+C in the server console to end the process.", "Ready")
     title, access_label, create_label, download_label, admin_label, stop_label, warning, note, ready = words
     html_doc = f'''<!doctype html><html lang="{language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="referrer" content="no-referrer"><title>{title}</title><style>
@@ -374,9 +401,9 @@ def _stream_preview(language):
     js = '''"use strict";
 const access=document.getElementById("access-token"),admin=document.getElementById("admin-token"),create=document.getElementById("create-link"),link=document.getElementById("download-link"),stop=document.getElementById("stop-streams"),status=document.getElementById("status"),ja=document.documentElement.lang==="ja";
 async function post(path,token){return fetch(path,{method:"POST",headers:{Authorization:`Bearer ${token}`},cache:"no-store",credentials:"same-origin",redirect:"error"});}
-create.addEventListener("click",async()=>{link.hidden=true;if(!access.value){status.textContent=ja?"配信用トークンを入力してください。":"Enter the access token.";return;}create.disabled=true;try{const r=await post("/download-ticket",access.value);if(!r.ok)throw Error();const d=await r.json();link.href=d.download_url;link.hidden=false;status.textContent=ja?`リンクは${d.expires_in}秒で期限切れです。クリックすると配信を開始します。`:`Link expires in ${d.expires_in} seconds. Click it to start the stream.`;}catch(_){status.textContent=ja?"リンクを作成できません。トークンとサーバーを確認してください。":"Could not create link. Check token and server.";}finally{create.disabled=false;}});
-stop.addEventListener("click",async()=>{if(!admin.value){status.textContent=ja?"管理用トークンを入力してください。":"Enter the admin token.";return;}stop.disabled=true;try{const r=await post("/stop",admin.value);if(!r.ok)throw Error();status.textContent=ja?"配信を停止しました。プロセスは稼働中です。":"Delivery stopped. The process is still running.";}catch(_){status.textContent=ja?"停止できません。トークンとサーバーを確認してください。":"Could not stop delivery. Check token and server.";}finally{stop.disabled=false;}});
-link.addEventListener("click",()=>{link.hidden=true;status.textContent=ja?"配信中です。終了するにはダウンロードをキャンセルしてください。":"Streaming. Cancel the download to stop it.";});
+create.addEventListener("click",async()=>{link.hidden=true;if(!access.value){status.textContent=ja?"配信用トークンを入力してください。":"Enter the access token.";return;}create.disabled=true;try{const r=await post("/download-ticket",access.value);if(!r.ok)throw Error();access.value="";const d=await r.json();link.href=d.download_url;link.hidden=false;status.textContent=ja?`リンクは${d.expires_in}秒で期限切れです。クリックすると配信を開始します。`:`Link expires in ${d.expires_in} seconds. Click it to start the stream.`;}catch(_){status.textContent=ja?"リンクを作成できません。トークンとサーバーを確認してください。":"Could not create link. Check token and server.";}finally{create.disabled=false;}});
+stop.addEventListener("click",async()=>{if(!admin.value){status.textContent=ja?"管理用トークンを入力してください。":"Enter the admin token.";return;}stop.disabled=true;try{const r=await post("/stop",admin.value);if(!r.ok)throw Error();admin.value="";link.hidden=true;status.textContent=ja?"配信を停止しました。プロセスは稼働中です。":"Delivery stopped. The process is still running.";}catch(_){status.textContent=ja?"停止できません。トークンとサーバーを確認してください。":"Could not stop delivery. Check token and server.";}finally{stop.disabled=false;}});
+link.addEventListener("click",()=>{link.hidden=true;status.textContent=ja?"取得状況はブラウザーのダウンロード一覧で確認してください。":"Check the browser downloads list for progress.";});
 '''
     return html_doc.encode("utf-8"), js.encode("utf-8")
 
@@ -402,9 +429,9 @@ def generate_stream_sample(settings, language="ja"):
     readme += "\n" + translate("stream_bundle_operator_permissions", language)
     readme += "\n" + translate("stream_bundle_config_note", language)
     readme += "\n" + translate("stream_bundle_end_reason", language)
-    readme += ("\nプレビュー: サーバー起動後に http://127.0.0.1:" + str(port) + "/ を開き、管理者用JSONの配信用トークンを入力します。リンクをクリックするとブラウザーのダウンロードとして無期限配信を開始します。停止はダウンロードのキャンセル、またはプレビュー画面で管理用トークンを使ってください。\n"
+    readme += ("\nプレビュー: サーバー起動後に http://127.0.0.1:" + str(port) + "/ を開き、管理者用JSONの配信用トークンを入力します。リンクをクリックすると最長60秒・最大1 MiBのダウンロードを開始します。停止はダウンロードのキャンセル、またはプレビュー画面で管理用トークンを使ってください。\n"
                if language == "ja" else
-               "\nPreview: after starting the server, open http://127.0.0.1:" + str(port) + "/ and enter the access token from the operator JSON. Clicking the link starts an unbounded browser download. Cancel the download, or use the admin token in the preview to stop delivery.\n")
+               "\nPreview: after starting the server, open http://127.0.0.1:" + str(port) + "/ and enter the access token from the operator JSON. Clicking the link starts a browser download limited to 60 seconds or 1 MiB. Cancel the download, or use the admin token in the preview to stop delivery.\n")
     license_path = Path(__file__).resolve().parents[1] / "LICENSE"
     preview_html, preview_js = _stream_preview(language)
     files = [("LICENSE", license_path.read_bytes()),
@@ -412,9 +439,10 @@ def generate_stream_sample(settings, language="ja"):
              ("stream_config.json", json.dumps(config, indent=2, allow_nan=False).encode("utf-8")),
              ("index.html", preview_html), ("stream-preview.js", preview_js),
              ("README.txt", readme.encode("utf-8"))]
+    static_preview = preview_html.decode("utf-8").replace('<script src="/stream-preview.js" defer></script>', '')
+    static_preview = static_preview.replace('<input ', '<input disabled ').replace('<button ', '<button disabled ')
     summary = {"kind": "stream", "rate_kib": rate, "max_streams": maximum,
-               "preview_url": f"http://127.0.0.1:{port}/",
-               "preview_html": preview_html.decode("utf-8")}
+               "preview_url": f"http://127.0.0.1:{port}/", "preview_html": static_preview}
     artifact = bundle(name, files, {"warning": translate("stream_operator_warning", language), "environment": environment,
                                    "download_url": f"http://127.0.0.1:{port}{path}", "stop_url": f"http://127.0.0.1:{port}/stop"}, summary, language)
     LOGGER.info("stream_sample_complete rate_kib=%d max_streams=%d files=%d archive_bytes=%d elapsed_ms=%d",

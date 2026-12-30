@@ -27,6 +27,10 @@ from physalia.nesting import MAX_LAYERS, Artifact, generate_nest
 from physalia.mazes import generate_directory_maze, generate_encoding_maze, generate_stream_sample
 from physalia.naming import plausible_filename
 from physalia.inventory import attach_inventory
+from physalia.handover import generate_handover
+from physalia.restore import generate_restore
+from physalia.routing import generate_routing
+from physalia.interactive import VARIANTS, interactive_page
 from physalia.tripwire import generate_ransomware_tripwire
 from physalia.ransomware_decoys import generate_path_maze, generate_sparse_decoy
 
@@ -126,6 +130,12 @@ def generate_database(settings: dict, language: str = "ja") -> Artifact:
 def generate_web(settings: dict, language: str = "ja") -> Artifact:
     language = language if language in ("ja", "en") else "ja"
     scenario = settings.get("scenario", "operations")
+    if scenario == "handover":
+        return generate_handover(_canary_url(settings.get("canary_url", ""), language), language)
+    if scenario == "restore":
+        return generate_restore(_canary_url(settings.get("canary_url", ""), language), language)
+    if scenario == "routing":
+        return generate_routing(_canary_url(settings.get("canary_url", ""), language), language)
     if scenario not in ("operations", "shared", "archive", "records"):
         raise ValueError("Invalid portal scenario")
     url = _canary_url(settings.get("canary_url", ""), language)
@@ -475,8 +485,10 @@ tbody tr:last-child td{{border-bottom:0}}
 
 
 def _generate_polished_fake_trap(settings: dict, language: str = "ja") -> Artifact:
-    """Build a convincing but entirely static access review portal."""
+    """Build an inert status screen or local challenge page."""
     variant = settings.get("variant", "warning")
+    if isinstance(variant, str) and variant in VARIANTS:
+        return interactive_page(settings, language)
     if variant not in ("warning", "reported", "waiting", "maintenance", "device_review", "access_request", "sync_status", "policy_update"):
         raise ValueError("Invalid fake trap variant")
     lang = language if language in ("ja", "en") else "ja"
@@ -639,7 +651,7 @@ SETTING_KEYS = {
             "env_dev_url_authorized", "env_dev_comment", "env_prod_comment", "title", "rows"},
     "database": {"template", "rows", "table", "columns"},
     "web": {"scenario", "canary_url"},
-    "fake_trap": {"variant", "embed_canary", "canary_url"},
+    "fake_trap": {"variant", "embed_canary", "canary_url", "rounds", "level", "contact_stage", "include_portal"},
     "ransomware_tripwire": {"files"},
     "path_maze": {"os_type", "depth", "branches", "files"},
     "sparse_decoy": {"size_gib", "extension"},
@@ -667,7 +679,22 @@ def generate(kind: object, settings: object, language: str = "ja") -> Artifact:
         LOGGER.warning("generator_rejected kind=%s reason=unknown_setting_keys", kind)
         raise ValueError(translate("unknown_settings", language))
     if kind == "fake_trap":
-        embed_canary = settings.get("embed_canary", bool(settings.get("canary_url")))
+        variant = settings.get("variant", "warning")
+        if not isinstance(variant, str):
+            raise ValueError(translate("invalid_input", language))
+        contact = settings.get("contact_stage", "open")
+        portal = settings.get("include_portal", False)
+        if not isinstance(portal, bool) or (variant not in VARIANTS and (contact != "open" or portal)):
+            raise ValueError(translate("invalid_input", language))
+        if variant in VARIANTS:
+            settings = {"rounds": 3, "level": 2, "contact_stage": "open", **settings}
+        else:
+            # A cached form may send hidden challenge fields for a status page.
+            for key in ("rounds", "level", "contact_stage", "include_portal"):
+                settings.pop(key, None)
+        # Older status-only pages accept a URL without an explicit flag.
+        implicit = variant not in VARIANTS and bool(settings.get("canary_url"))
+        embed_canary = settings.get("embed_canary", implicit)
         if not isinstance(embed_canary, bool):
             raise ValueError(translate("invalid_input", language))
         if not embed_canary and "canary_url" in settings:

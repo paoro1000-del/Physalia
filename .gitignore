@@ -45,6 +45,7 @@ generated/
 /*.txt
 !/requirements.txt
 !/requirements-dev.txt
+!/requirements-build.txt
 /*.html
 /*.csv
 /*.pdf
@@ -53,6 +54,8 @@ generated/
 /*.env
 *.operator.json
 *.inventory.json
+Physalia_ransomware_tripwire_monitor.py
+Physalia_ransomware_tripwire_monitor ([0-9]*).py
 # Browser-added duplicate-download suffixes for operator-only files and packages.
 *.operator ([0-9]*).json
 *.inventory ([0-9]*).json
@@ -81,5 +84,7 @@ adg-access.jsonl
 adg-access.jsonl.*
 adg-stream-access.jsonl
 adg-stream-access.jsonl.*
+tripwire-alerts.jsonl
+tripwire-alerts.jsonl.1
 playwright-report/
 test-results/

@@ -6,15 +6,15 @@
 
 ![ランサムウェア・デコイフラッドのイメージ](../../images/01-0006_ransomware_decoy_flood_ja.jpg)
 
-**提供状況：開発中・初版では利用不可**
+**隔離評価用の試用版**　通常は無効です。`python app.py --preview-methods --open` で起動すると試せます。
 
 ### 仕組みと想定する脅威
 
-架空の業務ファイルと、それらの変更・削除・差し替えをローカル記録する監視の構想です。監視対象に触れる攻撃の手掛かりを得ることを狙います。
+架空の業務ファイル4〜8個と、内容の変化や削除を記録する監視スクリプトを別々に作成します。補充したファイルも再探索された場合に、追加の処理時間が生じるかを評価します。
 
 ### 運用と限界
 
-初版の画面・APIでは選択・生成できません。設計上の監視は約1秒間隔で、読み取りは検知せず見逃しや誤検知もあります。実データの破壊が先行し得て、暗号化の停止や復元は行いません。
+スクリプトとログは展開先の外に置き、Python 3.11以降で `--check` と展開先を指定して照合します。監視時は `--check` を外します。既定で約1秒間隔、1回の起動につき補充は最大32個・合計65,536バイトです。`--max-files 0` で監視だけにできます。読み取りは検知せず見逃しや誤検知もあります。実データの破壊が先行し得て、暗号化の停止や復元は行いません。
 
 効果は設計上の仮説です。攻撃者がデコイを見抜く、無視する、別経路で本物に到達する場合もあり、検知や遅延は保証されません。[配置・検知・対応](../deployment_ja.md)と[評価方法](../deception_evaluation.md)を参照してください。
 
@@ -22,14 +22,14 @@
 
 ![Illustration of Ransomware Decoy Flood](../../images/01-0006_ransomware_decoy_flood_en.jpg)
 
-**Availability: In development; unavailable in initial release**
+**Isolated preview** — disabled by default. Start with `python app.py --preview-methods --open`.
 
 ### How it works and the threat considered
 
-A proposed set of fictional business files and a local monitor records changes, deletions or replacement of selected files as possible signs of destructive activity.
+A separate monitor records content changes and deletions of four to eight synthetic business files. Measure whether rediscovery of replacements adds processing time.
 
 ### Operation and limitations
 
-Unavailable through the initial-release UI and API. The proposed monitor polls about once a second, does not detect reads and can miss events or produce false positives. Real data may be damaged first; it does not stop encryption or restore files.
+Keep the script and log outside the extraction folder. Use Python 3.11+ with `--check` and the folder path to verify the files. Omit `--check` to monitor. Each run adds up to 32 files and 65,536 bytes. Use `--max-files 0` for monitoring only. Polling defaults to one second, misses reads and can miss changes or produce false alarms. Real data may be damaged first. The script cannot stop encryption or restore files.
 
 The effect is a design hypothesis. An intruder can identify or ignore decoys or reach the real target by another route; neither detection nor delay is guaranteed. See [deployment and response](../deployment_en.md) and [evaluation](../deception_evaluation.md).

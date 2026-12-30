@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date, timedelta
 import hashlib
 import io
 import json
@@ -20,6 +21,9 @@ LOGGER = logging.getLogger("physalia")
 def _tripwire_files(language: str, count: int) -> list[tuple[str, bytes]]:
     japanese = language == "ja"
     batch = secrets.randbelow(900) + 100
+    review = date.today() + timedelta(days=secrets.randbelow(60) + 1)
+    maintenance = review + timedelta(days=3)
+    followup = maintenance + timedelta(days=2)
     root = secrets.choice(("business", "company", "department", "shared", "workspace"))
     entries = [
         (f"{root}/finance/quarterly_forecast_{batch}.csv",
@@ -27,9 +31,12 @@ def _tripwire_files(language: str, count: int) -> list[tuple[str, bytes]]:
          "企画,PLAN-041,1280000,仮計画\n運用,PLAN-052,760000,見直し中\n" if japanese else "Planning,PLAN-041,1280000,Draft\nOperations,PLAN-052,760000,Under review\n"),
         (f"{root}/finance/vendor_renewals_{batch}.txt",
          "取引先更新予定（架空データ）\n" if japanese else "Vendor renewal schedule (synthetic data)\n",
-         "Example Vendor 17 — 更新確認: 2026-11-18\nExample Vendor 42 — 見積待ち\n" if japanese else "Example Vendor 17 — review: 2026-11-18\nExample Vendor 42 — quote pending\n"),
+         f"Example Vendor 17 — 更新確認: {review}\nExample Vendor 42 — 見積待ち\n" if japanese else f"Example Vendor 17 — review: {review}\nExample Vendor 42 — quote pending\n"),
         (f"{root}/operations/maintenance_windows_{batch}.json", "",
-         '{\n  "source": "synthetic",\n  "windows": [{"service": "portal-alpha", "window": "2026-11-21T01:00Z"}, {"service": "batch-07", "window": "2026-11-23T02:30Z"}]\n}\n'),
+         json.dumps({"source": "synthetic", "windows": [
+             {"service": "portal-alpha", "window": f"{maintenance}T01:00Z"},
+             {"service": "batch-07", "window": f"{followup}T02:30Z"},
+         ]}, indent=2) + "\n"),
         (f"{root}/operations/restore_notes_{batch}.txt",
          "復旧作業メモ（架空）\n対象: archive-node-03\n手順書: operations/recovery-index-v4\n確認者: 未割当\n" if japanese else "Recovery work notes (synthetic)\nTarget: archive-node-03\nRunbook: operations/recovery-index-v4\nReviewer: unassigned\n",
          ""),
@@ -61,6 +68,7 @@ def _monitor_script(file_hashes: dict[str, str], language: str) -> bytes:
     template = r'''#!/usr/bin/env python3
 """Locally replenish changed decoys. No network or process control."""
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -73,17 +81,47 @@ from datetime import datetime, timezone
 
 BASELINE = __BASELINE__
 TEXT = __TEXT__
+MAX_REPLACEMENTS = 32
+MAX_REPLACEMENT_BYTES = 65536
+MAX_READ_BYTES = 65536
 MAX_LOG_BYTES = 5 * 1024 * 1024
 DECOY_NAMES = ("quarterly_report", "vendor_register", "project_handoff", "operations_plan", "invoice_summary")
 
-def replenish(root, relative, generated, total_bytes, max_files, max_bytes):
-    # Only create a new file in an existing, non-symlinked decoy directory.
+def redirected(info):
+    return stat.S_ISLNK(info.st_mode) or (
+        os.name == "nt" and bool(info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT)
+    )
+
+@contextmanager
+def decoy_parent(root, relative):
+    # POSIX keeps each parent pinned during lookup. On Windows reject
+    # junctions and other reparse points as well as symbolic links.
     parent = root
-    for part in Path(relative).parts[:-1]:
-        parent = parent / part
-        info = parent.lstat()
-        if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
-            raise OSError("decoy directory is not a regular directory")
+    fd = None
+    try:
+        if os.name == "posix":
+            flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+            fd = os.open(root, flags)
+        elif redirected(root.lstat()):
+            raise OSError("redirected root")
+        for part in Path(relative).parts[:-1]:
+            parent = parent / part
+            if fd is not None:
+                child = os.open(part, flags, dir_fd=fd)
+                os.close(fd)
+                fd = child
+            else:
+                info = parent.lstat()
+                if redirected(info) or not stat.S_ISDIR(info.st_mode):
+                    raise OSError("unsafe decoy directory")
+        yield parent, fd
+    finally:
+        if fd is not None:
+            os.close(fd)
+
+def replenish(root, relative, generated, total_bytes, max_files, max_bytes):
+    if generated >= max_files:
+        return None
     token = secrets.token_hex(8)
     kind = secrets.choice(("csv", "txt", "json"))
     if kind == "csv":
@@ -92,33 +130,32 @@ def replenish(root, relative, generated, total_bytes, max_files, max_bytes):
         content = ("Operations handoff\nReference: CASE-" + token + "\nStatus: pending review\n").encode("utf-8")
     else:
         content = (json.dumps({"reference": "PLAN-" + token, "status": "draft", "owner": "team-operations"}) + "\n").encode("utf-8")
-    if (max_files and generated >= max_files) or (max_bytes and total_bytes + len(content) > max_bytes):
+    if total_bytes + len(content) > max_bytes:
         return None
-    path = parent / (secrets.choice(DECOY_NAMES) + "_" + token + "." + kind)
-    with path.open("xb") as output:
-        output.write(content)
-    return path.relative_to(root).as_posix(), hashlib.sha256(content).hexdigest(), len(content)
+    name = secrets.choice(DECOY_NAMES) + "_" + token + "." + kind
+    with decoy_parent(root, relative) as (parent, fd):
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_BINARY", 0)
+        handle = os.open(name if fd is not None else parent / name, flags, 0o600, dir_fd=fd)
+        with os.fdopen(handle, "wb") as output:
+            output.write(content)
+    return Path(relative).with_name(name).as_posix(), hashlib.sha256(content).hexdigest(), len(content)
 
 def snapshot(root, relative):
-    path = root
-    parts = Path(relative).parts
     try:
-        for part in parts[:-1]:
-            path = path / part
-            info = path.lstat()
-            if stat.S_ISLNK(info.st_mode) or not stat.S_ISDIR(info.st_mode):
+        with decoy_parent(root, relative) as (parent, fd):
+            name = Path(relative).name
+            path = name if fd is not None else parent / name
+            info = os.lstat(path, dir_fd=fd)
+            if redirected(info) or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                 return "unsafe-path"
-        path = path / parts[-1]
-        info = path.lstat()
-        if stat.S_ISLNK(info.st_mode):
-            return "symlink"
-        if not stat.S_ISREG(info.st_mode):
-            return "not-regular-file"
-        digest = hashlib.sha256()
-        with path.open("rb") as source:
-            for block in iter(lambda: source.read(65536), b""):
-                digest.update(block)
-        return digest.hexdigest()
+            if info.st_size > MAX_READ_BYTES:
+                return "oversize"
+            flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+            with os.fdopen(os.open(path, flags, dir_fd=fd), "rb") as source:
+                if not os.path.samestat(info, os.fstat(source.fileno())):
+                    return "unsafe-path"
+                data = source.read(MAX_READ_BYTES + 1)
+                return "oversize" if len(data) > MAX_READ_BYTES else hashlib.sha256(data).hexdigest()
     except FileNotFoundError:
         return "missing"
     except OSError as exc:
@@ -126,6 +163,7 @@ def snapshot(root, relative):
 
 def record(log_path, relative, before, after):
     event = {"time": datetime.now(timezone.utc).isoformat(), "event": TEXT["change"],
+             "action": "replenished" if before == "created" else "changed",
              "path": relative, "before": before, "after": after}
     line = json.dumps(event, ensure_ascii=True, sort_keys=True)
     print(line, flush=True)
@@ -138,21 +176,53 @@ def record(log_path, relative, before, after):
         print(TEXT["error"] + ": " + str(exc), file=sys.stderr, flush=True)
 
 def main():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
     parser = argparse.ArgumentParser(description=TEXT["start"])
     parser.add_argument("root", help="directory where the deployment ZIP was extracted")
     parser.add_argument("--interval", type=float, default=1.0, help="poll interval in seconds (0.25–60)")
     parser.add_argument("--log", help="local JSONL event log (default: beside this script)")
-    parser.add_argument("--max-files", type=int, default=0, help="maximum replacements per run; 0 means unlimited")
-    parser.add_argument("--max-bytes", type=int, default=0, help="maximum replacement content bytes per run; 0 means unlimited")
+    parser.add_argument("--check", action="store_true", help="verify the extracted files once without writing")
+    parser.add_argument("--max-files", type=int, default=MAX_REPLACEMENTS, help="replacements per run (0-32, 0 disables)")
+    parser.add_argument("--max-bytes", type=int, default=MAX_REPLACEMENT_BYTES, help="replacement bytes per run (0-65536, 0 disables)")
     args = parser.parse_args()
     if not 0.25 <= args.interval <= 60:
         parser.error("--interval must be between 0.25 and 60 seconds")
-    if args.max_files < 0 or args.max_bytes < 0:
-        parser.error("limits must be non-negative")
-    root = Path(args.root).expanduser().resolve(strict=True)
-    if not root.is_dir():
-        parser.error("root must be a directory")
-    log_path = Path(args.log).expanduser().resolve() if args.log else Path(__file__).with_name("tripwire-alerts.jsonl")
+    if not 0 <= args.max_files <= MAX_REPLACEMENTS or not 0 <= args.max_bytes <= MAX_REPLACEMENT_BYTES:
+        parser.error("use --max-files 0-32 and --max-bytes 0-65536")
+    try:
+        root = Path(args.root).expanduser()
+        if redirected(root.lstat()) or not root.is_dir():
+            parser.error("root must be a directory, not a link or junction")
+        root = root.resolve(strict=True)
+    except (OSError, RuntimeError):
+        parser.error("cannot open deployment directory")
+    mismatches = [path for path, expected in BASELINE.items() if snapshot(root, path) != expected]
+    if mismatches:
+        for path in mismatches:
+            print("Baseline mismatch: " + path, file=sys.stderr)
+        raise SystemExit(1)
+    if args.check:
+        print("OK:", len(BASELINE))
+        return
+    script = Path(__file__).resolve()
+    log_path = Path(args.log).expanduser() if args.log else script.with_name("tripwire-alerts.jsonl")
+    try:
+        log_path = log_path.parent.resolve(strict=True) / log_path.name
+    except (OSError, RuntimeError):
+        parser.error("cannot open log directory")
+    if script.is_relative_to(root) or log_path.is_relative_to(root):
+        parser.error("keep the monitor and log outside the deployment")
+    for path in (log_path, log_path.with_name(log_path.name + ".1")):
+        if path == script:
+            parser.error("log conflicts with monitor")
+        try:
+            info = path.lstat()
+        except FileNotFoundError:
+            continue
+        if redirected(info) or not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+            parser.error("unsafe log path")
     previous = dict(BASELINE)
     generated = 0
     total_bytes = 0
@@ -164,15 +234,19 @@ def main():
                 current = snapshot(root, relative)
                 if current != expected:
                     record(log_path, relative, expected, current)
-                    del previous[relative]
+                    previous[relative] = current
+                    if (current == "unsafe-path" or current.startswith("unreadable:")
+                            or args.max_files == 0 or args.max_bytes == 0):
+                        continue
                     try:
                         replacement = replenish(root, relative, generated, total_bytes, args.max_files, args.max_bytes)
                         if replacement is not None:
                             new_relative, digest, size = replacement
+                            del previous[relative]
                             previous[new_relative] = digest
                             generated += 1
                             total_bytes += size
-                            print("Created: " + new_relative, flush=True)
+                            record(log_path, new_relative, "created", digest)
                         else:
                             print("Replacement limit reached", file=sys.stderr, flush=True)
                     except OSError as exc:
@@ -200,7 +274,7 @@ def generate_ransomware_tripwire(settings: dict, language: str = "ja") -> Artifa
             hashes[relative] = hashlib.sha256(content).hexdigest()
             write_archive_member(archive, relative, content, language=language)
     deployment_name = "ransomware_tripwire_deployment.zip"
-    monitor_name = "ransomware_tripwire_monitor.py"
+    monitor_name = "Physalia_ransomware_tripwire_monitor.py"
     summary = {"kind": "ransomware_tripwire", "files": len(files),
                "monitor": monitor_name, "detection": "content_change_delete_replace"}
     monitor = Artifact(monitor_name, "text/x-python; charset=utf-8",

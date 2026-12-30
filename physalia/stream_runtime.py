@@ -1,7 +1,7 @@
 """Standalone authenticated streaming sample. Python standard library only.
 
 This file is also shipped as serve.py inside generated sample bundles.
-The response has no total byte/time limit and is terminated by disconnect or stop.
+Each preview response is bounded independently of the shared rate limit.
 """
 import argparse
 from collections.abc import Mapping
@@ -19,6 +19,8 @@ import sys
 import threading
 import time
 
+MAX_STREAM_SECONDS = 60
+MAX_STREAM_BYTES = 1024 * 1024
 MAX_CONFIG_BYTES = 64 * 1024
 MAX_OPERATOR_BYTES = 1024 * 1024
 HEADER_DEADLINE_SECONDS = 10
@@ -135,7 +137,7 @@ def validate_config(config, language="ja"):
         config[key] = value
     path = config.get("path", "/exports/archive.sql")
     if (not isinstance(path, str) or len(path) > 160 or not re.fullmatch(r"/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_.-]+", path)
-            or ".." in path or path in ("/", "/stop", "/health", "/download-ticket")
+            or ".." in path or path in ("/", "/stop", "/health", "/download-ticket", "/stream-preview.js")
             or path.startswith("/download/")
             or any(part == "." or part.endswith(".") for part in path[1:].split("/"))):
         raise ValueError(message(language, "Invalid download path", "配信パスが不正です"))
@@ -212,19 +214,24 @@ class StreamServer(ThreadingHTTPServer):
         emit_event("request_handler_error", run_id=self.run_id,
                    error_type=error_type.__name__ if error_type else "UnknownError")
 
-    def pace(self, size):
+    def pace(self, size, deadline=None):
         with self.pace_lock:
             now = time.monotonic()
             scheduled = max(now, self.next_send)
-            self.next_send = scheduled + size / (self.config["rate_kib"] * 1024)
-        return not self.stop_event.wait(max(0, scheduled - now))
+            if deadline is None or scheduled < deadline:
+                self.next_send = scheduled + size / (self.config["rate_kib"] * 1024)
+            else:
+                scheduled = deadline
+        if self.stop_event.wait(max(0, scheduled - now)):
+            return False
+        return deadline is None or time.monotonic() < deadline
 
     def issue_download_ticket(self):
         now = time.monotonic()
         with self.ticket_lock:
             self.download_tickets = {ticket: expires for ticket, expires in self.download_tickets.items()
                                      if expires > now}
-            if len(self.download_tickets) >= MAX_DOWNLOAD_TICKETS:
+            if self.stop_event.is_set() or len(self.download_tickets) >= MAX_DOWNLOAD_TICKETS:
                 return None
             ticket = secrets.token_urlsafe(32)
             self.download_tickets[ticket] = now + DOWNLOAD_TICKET_TTL_SECONDS
@@ -331,7 +338,7 @@ def chunks(kind):
         block = bytearray()
         while len(block) < 1024:
             index += 1
-            # Keep the stream infinite while avoiding an obvious arithmetic
+            # Avoid an obvious arithmetic
             # pattern in every field beyond the naturally increasing row ID.
             reference = f"AC-{secrets.choice('ABCDEFGHJKLMNPQRSTUVWXYZ')}{secrets.randbelow(100_000_000):08d}"
             amount = f"{(secrets.randbelow(499_001) + 1_000) / 100:.2f}"
@@ -438,6 +445,14 @@ class StreamHandler(BaseHTTPRequestHandler):
         self.close_connection = True
         self.wfile.write(content)
 
+    def send_block(self, block):
+        self.wfile.write(f"{len(block):X}\r\n".encode("ascii") + block + b"\r\n")
+        self.wfile.flush()
+        # Count complete payload writes, not transport acknowledgements.
+        with self.server.counters_lock:
+            self.server.payload_bytes_sent += len(block)
+        return len(block)
+
     def do_GET(self):
         if not self.valid_host():
             return self.reply(403, {"error": "host"})
@@ -496,18 +511,23 @@ class StreamHandler(BaseHTTPRequestHandler):
             self.send_header("Connection", "close")
             self.end_headers()
             self.close_connection = True
+            deadline = stream_started_at + MAX_STREAM_SECONDS
+            footer = b"COMMIT;\n" if self.server.config["format"] == "sql" else b""
             for block in chunks(self.server.config["format"]):
-                if not self.server.pace(len(block)):
-                    termination_reason = "operator_stop"
+                if stream_payload_bytes + len(block) + len(footer) > MAX_STREAM_BYTES:
+                    termination_reason = "byte_limit"
                     break
-                self.wfile.write(f"{len(block):X}\r\n".encode("ascii") + block + b"\r\n")
+                if not self.server.pace(len(block), deadline):
+                    termination_reason = "operator_stop" if self.server.stop_event.is_set() else "time_limit"
+                    break
+                stream_payload_bytes += self.send_block(block)
+            # Finish a bounded sample on a complete record. Operator stops
+            # still interrupt the transfer, without a success terminator.
+            if termination_reason in ("byte_limit", "time_limit") and not self.server.stop_event.is_set():
+                if footer and stream_payload_bytes:
+                    stream_payload_bytes += self.send_block(footer)
+                self.wfile.write(b"0\r\n\r\n")
                 self.wfile.flush()
-                # Count bytes accepted by the server-side socket write path;
-                # this is not a transport acknowledgement or proof of receipt.
-                with self.server.counters_lock:
-                    self.server.payload_bytes_sent += len(block)
-                stream_payload_bytes += len(block)
-            # No terminating chunk: operator stop closes an intentionally incomplete export.
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, socket.timeout, OSError) as exc:
             if self.server.stop_event.is_set():
                 termination_reason = "operator_stop"
@@ -536,7 +556,7 @@ class StreamHandler(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         # Nginx allows HEAD whenever GET is allowed. Answer without opening an
-        # unbounded stream, but authenticate and record the probe.
+        # stream, but authenticate and record the probe.
         if not self.valid_host():
             return self.reply_head(403, {"error": "host"})
         if self.path != self.server.config["path"]:

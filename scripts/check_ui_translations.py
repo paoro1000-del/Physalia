@@ -1,4 +1,4 @@
-"""Check that every HTML translation key has an English UI translation."""
+"""Check English UI coverage and bilingual descriptions for generated options."""
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -15,16 +15,31 @@ class TranslationKeyParser(HTMLParser):
     def __init__(self):
         super().__init__(convert_charrefs=True)
         self.app_keys = set()
+        self.option_help = set()
+        self.interactive_group = False
         self.corrupt_text = []
 
     def handle_starttag(self, tag, attrs):
+        attributes = dict(attrs)
+        if tag == "optgroup":
+            self.interactive_group = "data-interactive" in attributes
+        if tag == "option" and attributes.get("value"):
+            key = attributes["value"]
+            if self.interactive_group:
+                self.option_help.add("challenge_hint_" + key)
+            if "data-register" in attributes:
+                self.option_help.add("web_" + key + "_help")
         for name, value in attrs:
             if isinstance(value, str) and ("???" in value or "\ufffd" in value):
                 self.corrupt_text.append(f"{name}={value[:80]!r}")
-            if name in ("data-i18n", "data-i18n-aria", "data-i18n-placeholder") and value:
+            if name in ("data-i18n", "data-i18n-aria", "data-i18n-placeholder", "data-i18n-group") and value:
                 self.app_keys.add(value)
 
     handle_startendtag = handle_starttag
+
+    def handle_endtag(self, tag):
+        if tag in ("optgroup", "select"):
+            self.interactive_group = False
 
     def handle_data(self, data):
         if "???" in data or "\ufffd" in data:
@@ -33,9 +48,9 @@ class TranslationKeyParser(HTMLParser):
                 self.corrupt_text.append(sample[:100])
 
 
-def english_translation_keys(source, container_marker, english_marker, assignment_prefix):
-    marker_start = source.index(english_marker, source.index(container_marker))
-    start = marker_start + len(english_marker)
+def translation_keys(source, container_marker, language_marker, assignment_prefix):
+    marker_start = source.index(language_marker, source.index(container_marker))
+    start = marker_start + len(language_marker)
 
     depth = 1
     quote = None
@@ -265,15 +280,22 @@ def main():
     }
     corrupt_scripts = {name: markers for name, markers in corrupt_scripts.items() if markers}
     try:
-        app_english = english_translation_keys(
+        app_english = translation_keys(
             app_source, "const translations = {", "  en: {", "translations.en")
-        app_keys = parser.app_keys | literal_translation_calls(app_source, "t")
+        # These descriptions have no HTML fallback. Both languages need a
+        # source entry even though their keys are assembled at runtime.
+        app_japanese = translation_keys(
+            app_source, "const translations = {", "  ja: {", "translations.ja")
+        app_keys = parser.app_keys | parser.option_help | literal_translation_calls(app_source, "t")
         missing_app = sorted(app_keys - app_english)
+        missing_help = sorted(parser.option_help - app_japanese)
         overwritten_appends = overwritten_translation_appends(app_source)
     except (ValueError, IndexError) as exc:
         print(f"Cannot inspect English translations: {exc}", file=sys.stderr)
         return 2
-    if (missing_app or overwritten_appends or parser.corrupt_text or corrupt_scripts):
+    if (missing_app or missing_help or overwritten_appends or parser.corrupt_text or corrupt_scripts):
+        if missing_help:
+            print("Missing Japanese option descriptions:", ", ".join(missing_help), file=sys.stderr)
         if missing_app:
             print("Missing English translations for app UI keys:", file=sys.stderr)
             print("\n".join(f"- {key}" for key in missing_app), file=sys.stderr)

@@ -2,6 +2,8 @@
 
 ## Configure the local port
 
+For the Windows EXE, use `%LOCALAPPDATA%\Physalia\app_config.json` in place of the project file below. The app creates it on first launch. Enter `%LOCALAPPDATA%\Physalia` in File Explorer to find it.
+
 Set `port` in the project root `app_config.json` to an available port from 1 to 65535. The default is 8765. Save the file and restart Physalia for the change to take effect. A `--port` command-line option overrides this setting; `--port 0` asks the operating system to choose an available port for that run.
 
 The app is already running. Start with **Methods & sample generation** in the left navigation.
@@ -16,9 +18,22 @@ Each method's page explains how it works, its expected effects and its configura
 4. Set the options you need and select **Generate file**.
 5. To review the saved files, continue to **2. Review the downloaded file**.
 
-Methods marked **In development** cannot be selected or generated in the initial release. Methods marked **Explanation only** describe a concept and do not generate files or change production systems.
+The four preview methods are disabled by default in both the UI and the API. For an isolated evaluation, run `python app.py --preview-methods --open` in the project virtual environment or `.\Physalia.exe --preview-methods` in the Windows distribution. The option applies only to that server instance. Generation does not deploy files or start delivery or monitoring.
+
+Methods marked **Explanation only** describe a concept and do not generate files or change production systems.
 
 Generated data is fictional, and files are saved by your browser. The app does not deploy them to a website. Do not put them in production; inspect them in an isolated environment you control.
+
+### Try an interactive Fake Trap
+
+1. On a normal launch, open **Fake Trap** and select **One game** to set **Game · Signal Cascade** to one round. Select **Try without monitoring**. Connect three or more identical symbols horizontally or vertically and reach the removal target to see a fictional administrator record.
+2. Choose **Continuous human checks** to repeat traffic lights, distorted text and jigsaws in shuffled order. Use **Continue** after each successful round, or **End session** or Esc to leave.
+   - **Four progressive tasks** adds orientation and raises the difficulty up to the selected level. From Standard onward, the image prompt can also ask for cars, street lamps or specific signs.
+   - **Replace traffic light images** updates correctly selected scenes. Choose **Verify** with nothing selected when no traffic lights remain.
+3. Choose **Three-step recovery review** to check permissions, select a recovery point and order the backups for one request.
+4. To include a queue, select **Also generate a request queue linking to the challenge** and save the deployment ZIP. Extract it, open `index.html` and select **Pending review**, then **Start review**.
+5. Complete or end the session to check **Time by task** in **Local demo stats**. It excludes time waiting for **Continue**. Reloading clears the counters.
+6. The demo omits the monitoring URL. The downloaded HTML reflects your settings at generation time. Optional monitoring can send an image GET on page load, on the first attempt, first successful round or completion of a finite session. Use a dedicated isolated destination and keep the inventory separate. A contact cannot establish who solved the task.
 
 ## 2. Review the downloaded file
 

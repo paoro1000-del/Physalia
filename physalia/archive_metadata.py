@@ -30,7 +30,7 @@ def _validate_member_name(name, language):
     return name
 
 
-def write_archive_member(archive, name, content, info_type=zipfile.ZipInfo, language="ja"):
+def write_archive_member(archive, name, content, info_type=zipfile.ZipInfo, language="ja", *, modified_at=None):
     """Write a ZIP member with a recent, varied timestamp.
 
     ZipFile.writestr(name, content) otherwise assigns the DOS epoch
@@ -41,7 +41,13 @@ def write_archive_member(archive, name, content, info_type=zipfile.ZipInfo, lang
     name = _validate_member_name(name, language)
     LOGGER.debug("archive_member_write_started bytes=%d", len(content))
     now = datetime.now().astimezone().replace(tzinfo=None)
-    modified = now - timedelta(seconds=secrets.randbelow(180 * 24 * 60 * 60 + 1))
+    if modified_at is None:
+        modified = now - timedelta(seconds=secrets.randbelow(180 * 24 * 60 * 60 + 1))
+    elif now - timedelta(days=180) <= modified_at <= now:
+        # A dated export may need a consistent sequence of local timestamps.
+        modified = modified_at
+    else:
+        raise ValueError(translate("invalid_input", language))
     modified = modified.replace(second=(modified.second // 2) * 2, microsecond=0)
     info = info_type(name, date_time=modified.timetuple()[:6])
     info.compress_type = zipfile.ZIP_DEFLATED
